@@ -5,12 +5,13 @@ import { fetchSurahInfo, fetchQuranText } from '../../../services/api';
 import { ChapterInfo, Verse } from '../../../utils/types';
 import hizbData from '../../../data/hizb_data.json';
 import { useTheme } from '../../../utils/useTheme';
+import { useAudioPlayer } from '../../../context/AudioPlayerContext';
 import { findSurahBySlug } from '../../../utils/quranUtils';
 import { Header } from '../../../components/Header';
 import { Pagination } from '../../../components/Pagination';
 import { SurahHeader } from '../../../components/SurahHeader';
 import { LoadingState, ErrorState } from '../../../components/States';
-import { X, Bookmark, MoreHorizontal, ChevronRight, MoreVertical } from 'lucide-react';
+import { X, Bookmark, ChevronRight, MoreVertical } from 'lucide-react';
 import { isBookmarked, toggleBookmark } from '../../../utils/bookmarks';
 import { explainWord, translateEnglishToArabic } from '@/src/services/groqService';
 
@@ -124,6 +125,7 @@ function SurahPageRouteComponent() {
     const { surah, page } = params;
 
     const { theme, toggleTheme } = useTheme();
+    const { setSurahNumber } = useAudioPlayer();
 
     const [chapters, setChapters] = useState<ChapterInfo[]>([]);
     const [verses, setVerses] = useState<Verse[]>([]);
@@ -176,6 +178,13 @@ function SurahPageRouteComponent() {
             setSelectedSurah(null);
         }
     }, [chapters, surah]);
+
+    // Keep the player in sync with the surah being read. The player itself is
+    // mounted in the root layout, so turning pages never interrupts playback.
+    useEffect(() => {
+        setSurahNumber(selectedSurah);
+        return () => setSurahNumber(null);
+    }, [selectedSurah, setSurahNumber]);
 
     const activeSurahVerses = useMemo(() => {
         if (!selectedSurah) return [];
@@ -603,9 +612,14 @@ function SurahPageRouteComponent() {
                 theme={theme}
                 onToggleTheme={toggleTheme}
                 progressPercent={activeSurahInfo ? surahProgressPercent : null}
+                isBookmarked={bookmarked}
+                onToggleBookmark={handleBookmarkToggle}
             />
 
-            <main className="max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8 pb-24 w-full flex-1">
+            <main className="max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8 w-full flex-1"
+        style={{
+          paddingBottom: 'calc(var(--audio-player-height) + env(safe-area-inset-bottom, 0px) + 3rem)',
+        }}>
                 {selectedSurah && activeSurahInfo ? (
                     <div className="animate-in fade-in duration-300">
                         <SurahHeader
@@ -664,24 +678,7 @@ function SurahPageRouteComponent() {
                             onNext={handleNextPage}
                         />
 
-                        {/* Bookmark button */}
-                        <div className="flex justify-center mt-4">
-                            <button
-                                onClick={handleBookmarkToggle}
-                                aria-label={bookmarked ? 'إزالة الإشارة المرجعية' : 'إضافة إشارة مرجعية'}
-                                title={bookmarked ? 'إزالة الإشارة المرجعية' : 'حفظ موضع القراءة'}
-                                className={`flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium transition-all duration-200 font-amiri ${bookmarked
-                                    ? 'bg-accent text-white border-accent shadow-sm shadow-accent/30 hover:bg-accent/90'
-                                    : 'bg-bg-surface text-text-muted border-border-subtle hover:border-accent/40 hover:text-accent'
-                                    }`}
-                            >
-                                <Bookmark
-                                    className="w-4 h-4"
-                                    fill={bookmarked ? 'currentColor' : 'none'}
-                                />
-                                {bookmarked ? 'تمت الإشارة' : 'إشارة مرجعية'}
-                            </button>
-                        </div>
+                        
                     </div>
                 ) : (
                     <div className="text-center py-16 text-text-muted bg-bg-surface rounded-3xl border border-border-subtle p-6">

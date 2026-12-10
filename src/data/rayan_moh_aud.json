@@ -1,0 +1,800 @@
+[
+  {
+    "id": 1,
+    "name": "Al Fatiha",
+    "aya": 7,
+    "arabic": "الفاتحة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/001.mp3"
+  },
+  {
+    "id": 2,
+    "name": "Al Baqarah",
+    "aya": 286,
+    "arabic": "البقرة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/002.mp3"
+  },
+  {
+    "id": 3,
+    "name": "Al Imran",
+    "aya": 200,
+    "arabic": "آل عمران",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/003.mp3"
+  },
+  {
+    "id": 4,
+    "name": "An Nisa",
+    "aya": 176,
+    "arabic": "النساء",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/004.mp3"
+  },
+  {
+    "id": 5,
+    "name": "Al Ma'idah",
+    "aya": 120,
+    "arabic": "المائدة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/005.mp3"
+  },
+  {
+    "id": 6,
+    "name": "Al An'am",
+    "aya": 165,
+    "arabic": "الأنعام",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/006.mp3"
+  },
+  {
+    "id": 7,
+    "name": "Al A'raf",
+    "aya": 206,
+    "arabic": "الأعراف",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/007.mp3"
+  },
+  {
+    "id": 8,
+    "name": "Al Anfal",
+    "aya": 75,
+    "arabic": "الأنفال",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/008.mp3"
+  },
+  {
+    "id": 9,
+    "name": "At Tawbah",
+    "aya": 129,
+    "arabic": "التوبة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/009.mp3"
+  },
+  {
+    "id": 10,
+    "name": "Yunus",
+    "aya": 109,
+    "arabic": "يونس",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/010.mp3"
+  },
+  {
+    "id": 11,
+    "name": "Hud",
+    "aya": 123,
+    "arabic": "هود",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/011.mp3"
+  },
+  {
+    "id": 12,
+    "name": "Yusuf",
+    "aya": 111,
+    "arabic": "يوسف",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/012.mp3"
+  },
+  {
+    "id": 13,
+    "name": "Ar Ra'd",
+    "aya": 43,
+    "arabic": "الرعد",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/013.mp3"
+  },
+  {
+    "id": 14,
+    "name": "Ibrahim",
+    "aya": 52,
+    "arabic": "إبراهيم",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/014.mp3"
+  },
+  {
+    "id": 15,
+    "name": "Al Hijr",
+    "aya": 99,
+    "arabic": "الحجر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/015.mp3"
+  },
+  {
+    "id": 16,
+    "name": "An Nahl",
+    "aya": 128,
+    "arabic": "النحل",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/016.mp3"
+  },
+  {
+    "id": 17,
+    "name": "Al Isra",
+    "aya": 111,
+    "arabic": "الإسراء",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/017.mp3"
+  },
+  {
+    "id": 18,
+    "name": "Al Kahf",
+    "aya": 110,
+    "arabic": "الكهف",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/018.mp3"
+  },
+  {
+    "id": 19,
+    "name": "Maryam",
+    "aya": 98,
+    "arabic": "مريم",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/019.mp3"
+  },
+  {
+    "id": 20,
+    "name": "Taha",
+    "aya": 135,
+    "arabic": "طه",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/020.mp3"
+  },
+  {
+    "id": 21,
+    "name": "Al Anbiya",
+    "aya": 112,
+    "arabic": "الأنبياء",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/021.mp3"
+  },
+  {
+    "id": 22,
+    "name": "Al Hajj",
+    "aya": 78,
+    "arabic": "الحج",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/022.mp3"
+  },
+  {
+    "id": 23,
+    "name": "Al Mu minun",
+    "aya": 118,
+    "arabic": "المؤمنون",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/023.mp3"
+  },
+  {
+    "id": 24,
+    "name": "An Nur",
+    "aya": 64,
+    "arabic": "النور",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/024.mp3"
+  },
+  {
+    "id": 25,
+    "name": "Al Furqan",
+    "aya": 77,
+    "arabic": "الفرقان",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/025.mp3"
+  },
+  {
+    "id": 26,
+    "name": "As Su'ara",
+    "aya": 227,
+    "arabic": "الشعراء",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/026.mp3"
+  },
+  {
+    "id": 27,
+    "name": "An Naml",
+    "aya": 93,
+    "arabic": "النمل",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/027.mp3"
+  },
+  {
+    "id": 28,
+    "name": "Al Qasas",
+    "aya": 88,
+    "arabic": "القصص",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/028.mp3"
+  },
+  {
+    "id": 29,
+    "name": "Al Ankabut",
+    "aya": 69,
+    "arabic": "العنكبوت",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/029.mp3"
+  },
+  {
+    "id": 30,
+    "name": "Ar Rum",
+    "aya": 60,
+    "arabic": "الروم",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/030.mp3"
+  },
+  {
+    "id": 31,
+    "name": "Luqman",
+    "aya": 34,
+    "arabic": "لقمان",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/031.mp3"
+  },
+  {
+    "id": 32,
+    "name": "As Sajdah",
+    "aya": 30,
+    "arabic": "السجدة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/032.mp3"
+  },
+  {
+    "id": 33,
+    "name": "Al Ahzab",
+    "aya": 73,
+    "arabic": "الأحزاب",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/033.mp3"
+  },
+  {
+    "id": 34,
+    "name": "Saba'",
+    "aya": 54,
+    "arabic": "سبإ",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/034.mp3"
+  },
+  {
+    "id": 35,
+    "name": "Fatir",
+    "aya": 45,
+    "arabic": "فاطر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/035.mp3"
+  },
+  {
+    "id": 36,
+    "name": "Ya'sin",
+    "aya": 83,
+    "arabic": "يس",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/036.mp3"
+  },
+  {
+    "id": 37,
+    "name": "As Saffat",
+    "aya": 182,
+    "arabic": "الصافات",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/037.mp3"
+  },
+  {
+    "id": 38,
+    "name": "Saad",
+    "aya": 88,
+    "arabic": "ص",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/038.mp3"
+  },
+  {
+    "id": 39,
+    "name": "Az Zumar",
+    "aya": 75,
+    "arabic": "الزمر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/039.mp3"
+  },
+  {
+    "id": 40,
+    "name": "Ghafir",
+    "aya": 85,
+    "arabic": "غافر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/040.mp3"
+  },
+  {
+    "id": 41,
+    "name": "Fussilat",
+    "aya": 54,
+    "arabic": "فصلت",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/041.mp3"
+  },
+  {
+    "id": 42,
+    "name": "As Sura",
+    "aya": 53,
+    "arabic": "الشورى",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/042.mp3"
+  },
+  {
+    "id": 43,
+    "name": "Az Zukhruf",
+    "aya": 89,
+    "arabic": "الزخرف",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/043.mp3"
+  },
+  {
+    "id": 44,
+    "name": "Ad Dukhan",
+    "aya": 59,
+    "arabic": "الدخان",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/044.mp3"
+  },
+  {
+    "id": 45,
+    "name": "Al Jaathiyah",
+    "aya": 37,
+    "arabic": "الجاثية",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/045.mp3"
+  },
+  {
+    "id": 46,
+    "name": "Al Ahqaf",
+    "aya": 35,
+    "arabic": "الأحقاف",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/046.mp3"
+  },
+  {
+    "id": 47,
+    "name": "Muhammad",
+    "aya": 38,
+    "arabic": "محمد",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/047.mp3"
+  },
+  {
+    "id": 48,
+    "name": "Al Fath",
+    "aya": 29,
+    "arabic": "الفتح",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/048.mp3"
+  },
+  {
+    "id": 49,
+    "name": "Al Hujurut",
+    "aya": 18,
+    "arabic": "الحجرات",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/049.mp3"
+  },
+  {
+    "id": 50,
+    "name": "Qaaf",
+    "aya": 45,
+    "arabic": "ق",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/050.mp3"
+  },
+  {
+    "id": 51,
+    "name": "Ad Dariyat",
+    "aya": 60,
+    "arabic": "الذاريات",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/051.mp3"
+  },
+  {
+    "id": 52,
+    "name": "At Toor",
+    "aya": 49,
+    "arabic": "الطور",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/052.mp3"
+  },
+  {
+    "id": 53,
+    "name": "An Najm",
+    "aya": 62,
+    "arabic": "النجم",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/053.mp3"
+  },
+  {
+    "id": 54,
+    "name": "Al Qamar",
+    "aya": 55,
+    "arabic": "القمر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/054.mp3"
+  },
+  {
+    "id": 55,
+    "name": "Ar Rahman",
+    "aya": 78,
+    "arabic": "الرحمن",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/055.mp3"
+  },
+  {
+    "id": 56,
+    "name": "Al Waqi ah",
+    "aya": 96,
+    "arabic": "الواقعة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/056.mp3"
+  },
+  {
+    "id": 57,
+    "name": "Al Hadid",
+    "aya": 29,
+    "arabic": "الحديد",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/057.mp3"
+  },
+  {
+    "id": 58,
+    "name": "Al Mujadilah",
+    "aya": 22,
+    "arabic": "المجادلة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/058.mp3"
+  },
+  {
+    "id": 59,
+    "name": "Al Hashr",
+    "aya": 24,
+    "arabic": "الحشر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/059.mp3"
+  },
+  {
+    "id": 60,
+    "name": "Al Mumtahanah",
+    "aya": 13,
+    "arabic": "الممتحنة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/060.mp3"
+  },
+  {
+    "id": 61,
+    "name": "As Saff",
+    "aya": 14,
+    "arabic": "الصف",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/061.mp3"
+  },
+  {
+    "id": 62,
+    "name": "Al Jumu ah",
+    "aya": 11,
+    "arabic": "الجمعة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/062.mp3"
+  },
+  {
+    "id": 63,
+    "name": "Al Munafiqun",
+    "aya": 11,
+    "arabic": "المنافقون",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/063.mp3"
+  },
+  {
+    "id": 64,
+    "name": "At Taghabun",
+    "aya": 18,
+    "arabic": "التغابن",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/064.mp3"
+  },
+  {
+    "id": 65,
+    "name": "At Talaq",
+    "aya": 12,
+    "arabic": "الطلاق",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/065.mp3"
+  },
+  {
+    "id": 66,
+    "name": "At Tahrim",
+    "aya": 12,
+    "arabic": "التحريم",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/066.mp3"
+  },
+  {
+    "id": 67,
+    "name": "Al Mulk",
+    "aya": 30,
+    "arabic": "الملك",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/067.mp3"
+  },
+  {
+    "id": 68,
+    "name": "Al Qalam",
+    "aya": 52,
+    "arabic": "القلم",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/068.mp3"
+  },
+  {
+    "id": 69,
+    "name": "Al Haqqah",
+    "aya": 52,
+    "arabic": "الحاقة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/069.mp3"
+  },
+  {
+    "id": 70,
+    "name": "Al Maarij",
+    "aya": 44,
+    "arabic": "المعارج",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/070.mp3"
+  },
+  {
+    "id": 71,
+    "name": "Nuh",
+    "aya": 28,
+    "arabic": "نوح",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/071.mp3"
+  },
+  {
+    "id": 72,
+    "name": "Al Jinn",
+    "aya": 28,
+    "arabic": "الجن",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/072.mp3"
+  },
+  {
+    "id": 73,
+    "name": "Al Muzammil",
+    "aya": 20,
+    "arabic": "المزمل",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/073.mp3"
+  },
+  {
+    "id": 74,
+    "name": "Al Muddaththir",
+    "aya": 56,
+    "arabic": "المدثر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/074.mp3"
+  },
+  {
+    "id": 75,
+    "name": "Al Qiyamah",
+    "aya": 40,
+    "arabic": "القيامة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/075.mp3"
+  },
+  {
+    "id": 76,
+    "name": "Al Insan",
+    "aya": 31,
+    "arabic": "الإنسان",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/076.mp3"
+  },
+  {
+    "id": 77,
+    "name": "Al Mursalat",
+    "aya": 50,
+    "arabic": "المرسلات",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/077.mp3"
+  },
+  {
+    "id": 78,
+    "name": "An Naba",
+    "aya": 40,
+    "arabic": "النبإ",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/078.mp3"
+  },
+  {
+    "id": 79,
+    "name": "An Nazi at",
+    "aya": 46,
+    "arabic": "النازعات",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/079.mp3"
+  },
+  {
+    "id": 80,
+    "name": "Abasa",
+    "aya": 42,
+    "arabic": "عبس",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/080.mp3"
+  },
+  {
+    "id": 81,
+    "name": "At Takwir",
+    "aya": 29,
+    "arabic": "التكوير",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/081.mp3"
+  },
+  {
+    "id": 82,
+    "name": "Al Infitar",
+    "aya": 19,
+    "arabic": "الانفطار",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/082.mp3"
+  },
+  {
+    "id": 83,
+    "name": "Al Mutaffifin",
+    "aya": 36,
+    "arabic": "المطففين",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/083.mp3"
+  },
+  {
+    "id": 84,
+    "name": "Al Inshiqaq",
+    "aya": 25,
+    "arabic": "الانشقاق",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/084.mp3"
+  },
+  {
+    "id": 85,
+    "name": "Al Buruj",
+    "aya": 22,
+    "arabic": "البروج",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/085.mp3"
+  },
+  {
+    "id": 86,
+    "name": "At Tariq",
+    "aya": 17,
+    "arabic": "الطارق",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/086.mp3"
+  },
+  {
+    "id": 87,
+    "name": "Al A la",
+    "aya": 19,
+    "arabic": "الأعلى",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/087.mp3"
+  },
+  {
+    "id": 88,
+    "name": "Al Ghashiyah",
+    "aya": 26,
+    "arabic": "الغاشية",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/088.mp3"
+  },
+  {
+    "id": 89,
+    "name": "Al Fajr",
+    "aya": 30,
+    "arabic": "الفجر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/089.mp3"
+  },
+  {
+    "id": 90,
+    "name": "Al Balad",
+    "aya": 20,
+    "arabic": "البلد",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/090.mp3"
+  },
+  {
+    "id": 91,
+    "name": "Ash Shams",
+    "aya": 15,
+    "arabic": "الشمس",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/091.mp3"
+  },
+  {
+    "id": 92,
+    "name": "Al Layl",
+    "aya": 21,
+    "arabic": "الليل",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/092.mp3"
+  },
+  {
+    "id": 93,
+    "name": "Ad Duha",
+    "aya": 11,
+    "arabic": "الضحى",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/093.mp3"
+  },
+  {
+    "id": 94,
+    "name": "Ash Sharh",
+    "aya": 8,
+    "arabic": "الشرح",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/094.mp3"
+  },
+  {
+    "id": 95,
+    "name": "At Tin",
+    "aya": 8,
+    "arabic": "التين",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/095.mp3"
+  },
+  {
+    "id": 96,
+    "name": "Al Alaq",
+    "aya": 19,
+    "arabic": "العلق",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/096.mp3"
+  },
+  {
+    "id": 97,
+    "name": "Al Qadr",
+    "aya": 5,
+    "arabic": "القدر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/097.mp3"
+  },
+  {
+    "id": 98,
+    "name": "Al Bayyinah",
+    "aya": 8,
+    "arabic": "البينة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/098.mp3"
+  },
+  {
+    "id": 99,
+    "name": "Az Zalzalah",
+    "aya": 8,
+    "arabic": "الزلزلة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/099.mp3"
+  },
+  {
+    "id": 100,
+    "name": "Al Adiyat",
+    "aya": 11,
+    "arabic": "العاديات",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/100.mp3"
+  },
+  {
+    "id": 101,
+    "name": "Al Qari ah",
+    "aya": 11,
+    "arabic": "القارعة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/101.mp3"
+  },
+  {
+    "id": 102,
+    "name": "At Takathur",
+    "aya": 8,
+    "arabic": "التكاثر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/102.mp3"
+  },
+  {
+    "id": 103,
+    "name": "Al Asr",
+    "aya": 3,
+    "arabic": "العصر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/103.mp3"
+  },
+  {
+    "id": 104,
+    "name": "Al Humazah",
+    "aya": 9,
+    "arabic": "الهمزة",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/104.mp3"
+  },
+  {
+    "id": 105,
+    "name": "Al Fil",
+    "aya": 5,
+    "arabic": "الفيل",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/105.mp3"
+  },
+  {
+    "id": 106,
+    "name": "Quraysh",
+    "aya": 4,
+    "arabic": "قريش",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/106.mp3"
+  },
+  {
+    "id": 107,
+    "name": "Al Maun",
+    "aya": 7,
+    "arabic": "الماعون",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/107.mp3"
+  },
+  {
+    "id": 108,
+    "name": "Al Kawthar",
+    "aya": 3,
+    "arabic": "الكوثر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/108.mp3"
+  },
+  {
+    "id": 109,
+    "name": "Al Kafirun",
+    "aya": 6,
+    "arabic": "الكافرون",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/109.mp3"
+  },
+  {
+    "id": 110,
+    "name": "An Nasr",
+    "aya": 3,
+    "arabic": "النصر",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/110.mp3"
+  },
+  {
+    "id": 111,
+    "name": "Al Masad",
+    "aya": 5,
+    "arabic": "المسد",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/111.mp3"
+  },
+  {
+    "id": 112,
+    "name": "Al Ikhlas",
+    "aya": 4,
+    "arabic": "الإخلاص",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/112.mp3"
+  },
+  {
+    "id": 113,
+    "name": "Al Falaq",
+    "aya": 5,
+    "arabic": "الفلق",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/113.mp3"
+  },
+  {
+    "id": 114,
+    "name": "An Nas",
+    "aya": 6,
+    "arabic": "الناس",
+    "audio": "https://ia800608.us.archive.org/6/items/002_20250107/114.mp3"
+  }
+]

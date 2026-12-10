@@ -5,7 +5,9 @@ import { fetchSurahInfo, fetchQuranText } from '../../services/api';
 import { ChapterInfo, Verse } from '../../utils/types';
 import hizbData from '../../data/hizb_data.json';
 import { useTheme } from '../../utils/useTheme';
+import { useAudioPlayer } from '../../context/AudioPlayerContext';
 import { findSurahBySlug } from '../../utils/quranUtils';
+import { isBookmarked, toggleBookmark } from '../../utils/bookmarks';
 import { Header } from '../../components/Header';
 import { Pagination } from '../../components/Pagination';
 import { SurahHeader } from '../../components/SurahHeader';
@@ -29,6 +31,7 @@ function SurahSlugRouteComponent() {
 
   console.log("surah", surah);
   const { theme, toggleTheme } = useTheme();
+  const { setSurahNumber } = useAudioPlayer();
 
   const [chapters, setChapters] = useState<ChapterInfo[]>([]);
   const [verses, setVerses] = useState<Verse[]>([]);
@@ -36,6 +39,7 @@ function SurahSlugRouteComponent() {
   const [error, setError] = useState<string | null>(null);
 
   const [selectedSurah, setSelectedSurah] = useState<number | null>(null);
+  const [bookmarked, setBookmarked] = useState(false);
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
 
   useEffect(() => {
@@ -68,6 +72,14 @@ function SurahSlugRouteComponent() {
       setSelectedSurah(null);
     }
   }, [chapters, surah]);
+
+  // Let the sticky player detect the surah being read. Clearing on unmount
+  // hides the bar on non-reader routes, while page-to-page navigation simply
+  // swaps the track because the player lives in the root layout.
+  useEffect(() => {
+    setSurahNumber(selectedSurah);
+    return () => setSurahNumber(null);
+  }, [selectedSurah, setSurahNumber]);
 
   const activeSurahVerses = useMemo(() => {
     if (!selectedSurah) return [];
@@ -106,6 +118,21 @@ function SurahSlugRouteComponent() {
 
   const totalPages = activeSurahPages.length;
   const safePageIndex = Math.min(currentPageIndex, Math.max(0, totalPages - 1));
+
+  useEffect(() => {
+    setBookmarked(isBookmarked(surah || '', safePageIndex + 1));
+  }, [surah, safePageIndex]);
+
+  const handleBookmarkToggle = () => {
+    if (!activeSurahInfo) return;
+    const added = toggleBookmark({
+      surahSlug: surah || '',
+      page: safePageIndex + 1,
+      surahArabicName: activeSurahInfo.arabicname,
+      surahEnglishName: activeSurahInfo.englishname,
+    });
+    setBookmarked(added);
+  };
 
   const surahProgressPercent = useMemo(() => {
     if (!totalPages) return 0;
@@ -181,9 +208,14 @@ function SurahSlugRouteComponent() {
         onGoHome={navigateToHome}
         theme={theme}
         onToggleTheme={toggleTheme}
+        isBookmarked={bookmarked}
+        onToggleBookmark={handleBookmarkToggle}
       />
 
-      <main className="max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8 pb-24 w-full flex-1">
+      <main className="max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8 w-full flex-1"
+        style={{
+          paddingBottom: 'calc(var(--audio-player-height) + env(safe-area-inset-bottom, 0px) + 3rem)',
+        }}>
         {selectedSurah && activeSurahInfo ? (
           <div className="animate-in fade-in duration-300">
             <SurahHeader

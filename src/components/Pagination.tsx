@@ -16,18 +16,17 @@ export const Pagination: React.FC<PaginationProps> = ({
 }) => {
   if (totalPages <= 1) return null;
 
+  const pageButton =
+    'flex items-center gap-1.5 px-3 py-2 sm:px-4 rounded-full border border-border-subtle bg-bg-base text-text-heading text-xs sm:text-sm font-medium hover:border-accent/40 hover:text-accent transition-colors disabled:opacity-30 disabled:hover:border-border-subtle disabled:hover:text-text-heading';
+
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100%-2rem)] max-w-md bg-bg-surface/95 backdrop-blur-md border border-border-subtle p-2.5 rounded-full shadow-lg flex items-center justify-between">
-      <button
-        onClick={onPrev}
-        disabled={currentPage === 0}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-bg-hover disabled:opacity-30 disabled:hover:bg-transparent transition-colors text-text-heading text-xs sm:text-sm font-medium"
-      >
+    <div className="flex items-center justify-between gap-2 bg-bg-surface border border-border-subtle rounded-2xl p-2 sm:p-3 shadow-xs">
+      <button onClick={onPrev} disabled={currentPage === 0} className={pageButton}>
         <ChevronRight className="w-5 h-5" />
-        <span className="hidden xs:inline">السابقة</span>
+        <span>السابقة</span>
       </button>
 
-      <div className="text-xs sm:text-sm font-medium text-text-muted flex items-center gap-2">
+      <div className="text-xs sm:text-sm font-medium text-text-muted flex items-center gap-2 whitespace-nowrap">
         <span>صفحة {new Intl.NumberFormat('ar-EG').format(currentPage + 1)}</span>
         <span className="w-1 h-1 rounded-full bg-border-input" />
         <span>
@@ -35,12 +34,8 @@ export const Pagination: React.FC<PaginationProps> = ({
         </span>
       </div>
 
-      <button
-        onClick={onNext}
-        disabled={currentPage === totalPages - 1}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-bg-hover disabled:opacity-30 disabled:hover:bg-transparent transition-colors text-text-heading text-xs sm:text-sm font-medium"
-      >
-        <span className="hidden xs:inline">التالية</span>
+      <button onClick={onNext} disabled={currentPage === totalPages - 1} className={pageButton}>
+        <span>التالية</span>
         <ChevronLeft className="w-5 h-5" />
       </button>
     </div>

@@ -31,3 +31,11 @@ export interface ChapterInfo {
 export interface QuranInfo {
   chapters: ChapterInfo[];
 }
+
+export interface SurahAudio {
+  id: number;
+  name: string;
+  aya: number;
+  arabic: string;
+  audio: string;
+}

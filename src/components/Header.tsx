@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Moon, Sun, Settings } from 'lucide-react';
+import { ArrowRight, Bookmark, Settings } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useSettingsSheet } from '../context/SettingsSheetContext';
 
@@ -11,6 +11,8 @@ interface HeaderProps {
   bookmark?: boolean;
   showSettings?: boolean;
   progressPercent?: number | null;
+  isBookmarked?: boolean;
+  onToggleBookmark?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -21,6 +23,8 @@ export const Header: React.FC<HeaderProps> = ({
   bookmark,
   showSettings,
   progressPercent,
+  isBookmarked = false,
+  onToggleBookmark,
 }) => {
   const navigate = useNavigate();
   const handleSettings = () => navigate({ to: '/settings' });
@@ -61,6 +65,19 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <div className="flex items-center gap-2">
+          {onToggleBookmark && (
+            <button
+              onClick={onToggleBookmark}
+              aria-label={isBookmarked ? 'إزالة الإشارة المرجعية' : 'حفظ موضع القراءة'}
+              title={isBookmarked ? 'إزالة الإشارة المرجعية' : 'حفظ موضع القراءة'}
+              className={`w-10 h-10 flex items-center justify-center rounded-full border transition-all duration-150 flex-shrink-0 active:scale-95 ${isBookmarked
+                ? 'text-white bg-accent border-accent shadow-sm shadow-accent/30 hover:bg-accent/90'
+                : 'text-text-muted border-border-subtle hover:text-accent hover:border-accent/20 hover:bg-accent/10'
+                }`}
+            >
+              <Bookmark className="w-5 h-5" fill={isBookmarked ? 'currentColor' : 'none'} />
+            </button>
+          )}
 
           <IconButton onClick={open} label="الإعدادات" variant="accent">
             <Settings className="w-5 h-5" />
