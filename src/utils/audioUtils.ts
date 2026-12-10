@@ -1,13 +1,107 @@
 import audioData from '../data/rayan_moh_aud.json';
-import { SurahAudio } from './types';
+import { ActiveAudioPosition, SurahAudio, SurahTimings } from './types';
 
 // Full-surah recitation metadata (one MP3 per surah).
 export const surahAudioList = audioData as SurahAudio[];
+
+const timingsCache = new Map<number, SurahTimings | null>();
 
 // Resolve the audio entry for the surah currently being read.
 export const getSurahAudio = (surahNumber: number | null): SurahAudio | null => {
   if (surahNumber == null) return null;
   return surahAudioList.find((item) => item.id === surahNumber) ?? null;
+};
+
+/**
+ * Lazy-load per-surah timing JSON from /timings/<surah:03d>.json.
+ * Returns null gracefully when a surah's timing file is not available yet.
+ */
+export const fetchSurahTimings = async (
+  surahNumber: number,
+  signal?: AbortSignal,
+): Promise<SurahTimings | null> => {
+  if (timingsCache.has(surahNumber)) {
+    return timingsCache.get(surahNumber) ?? null;
+  }
+
+  const padded = String(surahNumber).padStart(3, '0');
+  try {
+    const res = await fetch(`/timings/${padded}.json`, { signal });
+    if (!res.ok) {
+      if (res.status === 404) {
+        timingsCache.set(surahNumber, null);
+      }
+      return null;
+    }
+    const data = (await res.json()) as SurahTimings;
+    timingsCache.set(surahNumber, data);
+    return data;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return null;
+    }
+    return null;
+  }
+};
+
+/**
+ * Binary-search the active verse and word index at `timeSeconds`.
+ */
+export const findActiveAudioPosition = (
+  timings: SurahTimings | null,
+  timeSeconds: number,
+): ActiveAudioPosition | null => {
+  if (!timings || timings.verses.length === 0 || !Number.isFinite(timeSeconds) || timeSeconds < 0) {
+    return null;
+  }
+
+  const verses = timings.verses;
+  let lo = 0;
+  let hi = verses.length - 1;
+  let verseMatch = -1;
+
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const v = verses[mid];
+    if (timeSeconds < v.s) {
+      hi = mid - 1;
+    } else if (timeSeconds > v.e) {
+      lo = mid + 1;
+    } else {
+      verseMatch = mid;
+      break;
+    }
+  }
+
+  // If between verses (short pause), snap to the upcoming/nearest verse only if within range
+  if (verseMatch === -1) {
+    return null;
+  }
+
+  const activeVerse = verses[verseMatch];
+  const words = activeVerse.w;
+  if (!words || words.length === 0) {
+    return { verse: activeVerse.v, wordIndex: null };
+  }
+
+  let wLo = 0;
+  let wHi = words.length - 1;
+  let wordIndex: number | null = null;
+
+  while (wLo <= wHi) {
+    const wMid = (wLo + wHi) >> 1;
+    const w = words[wMid];
+    if (timeSeconds < w.s) {
+      wHi = wMid - 1;
+    } else if (timeSeconds > w.e) {
+      wLo = wMid + 1;
+    } else {
+      wordIndex = w.i;
+      break;
+    }
+  }
+
+  return { verse: activeVerse.v, wordIndex };
 };
 
 export const formatAudioTime = (totalSeconds: number): string => {

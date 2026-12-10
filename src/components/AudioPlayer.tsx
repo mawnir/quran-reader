@@ -1,22 +1,31 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CircleAlert,
   LoaderCircle,
+  LocateFixed,
   Pause,
   Play,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
-import { formatAudioTime, getSurahAudio } from '../utils/audioUtils';
+import { findActiveAudioPosition, formatAudioTime, getSurahAudio } from '../utils/audioUtils';
 
 const SPEED_OPTIONS = [0.5, 1, 1.25, 1.5, 1.75, 2] as const;
 
 export const AudioPlayer: React.FC = () => {
-  const { surahNumber } = useAudioPlayer();
+  const {
+    surahNumber,
+    playing,
+    setPlaying,
+    timings,
+    setActivePosition,
+    autoFollow,
+    setAutoFollow,
+    registerSeekHandler,
+  } = useAudioPlayer();
   const audioRef = useRef<HTMLAudioElement>(null);
 
-  const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -25,6 +34,50 @@ export const AudioPlayer: React.FC = () => {
   const [error, setError] = useState(false);
 
   const track = useMemo(() => getSurahAudio(surahNumber), [surahNumber]);
+
+  const syncPositionAt = useCallback(
+    (timeSeconds: number) => {
+      setActivePosition(findActiveAudioPosition(timings, timeSeconds));
+    },
+    [timings, setActivePosition],
+  );
+
+  // Register seek handler so reader components can jump to any verse timestamp.
+  useEffect(() => {
+    registerSeekHandler((timeSeconds: number, autoPlay = false) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      const clamped = Math.max(0, Number.isFinite(audio.duration) ? Math.min(timeSeconds, audio.duration) : timeSeconds);
+      audio.currentTime = clamped;
+      setCurrentTime(clamped);
+      syncPositionAt(clamped);
+      if (autoPlay && audio.paused) {
+        setError(false);
+        audio.play().catch(() => {
+          setError(true);
+          setLoading(false);
+        });
+      }
+    });
+    return () => registerSeekHandler(null);
+  }, [registerSeekHandler, syncPositionAt]);
+
+  // 60fps active word/verse tracking while playing; setActivePosition deduplicates
+  // unchanged positions so React only re-renders when the active word changes.
+  useEffect(() => {
+    if (!playing || !timings) return;
+
+    let rafId = 0;
+    const tick = () => {
+      const audio = audioRef.current;
+      if (audio && !audio.paused) {
+        syncPositionAt(audio.currentTime);
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [playing, timings, syncPositionAt]);
 
   // A surah change is detected from the reading context: stop the old track,
   // clear its progress and let React swap the <audio src> before reloading.
@@ -36,10 +89,11 @@ export const AudioPlayer: React.FC = () => {
     setPlaying(false);
     setCurrentTime(0);
     setDuration(0);
+    setActivePosition(null);
     setError(false);
     setLoading(true);
     audio.load();
-  }, [track?.id]);
+  }, [track?.id, setPlaying, setActivePosition]);
 
   // Playback rate survives track changes on the same <audio> element, but
   // reapply it after a reload so a fresh media source always honours the choice.
@@ -74,6 +128,7 @@ export const AudioPlayer: React.FC = () => {
     const nextTime = Number(event.target.value);
     audio.currentTime = nextTime;
     setCurrentTime(nextTime);
+    syncPositionAt(nextTime);
   };
 
   const handleRetry = () => {
@@ -119,6 +174,7 @@ export const AudioPlayer: React.FC = () => {
         onEnded={() => {
           setPlaying(false);
           setCurrentTime(0);
+          setActivePosition(null);
         }}
         onError={() => {
           setLoading(false);
@@ -177,6 +233,21 @@ export const AudioPlayer: React.FC = () => {
               className="audio-icon-btn min-w-11 rounded-lg border border-border-subtle bg-bg-base px-1 text-xs font-medium tabular-nums text-accent hover:border-accent/40 hover:bg-accent/10 transition-colors"
             >
               {speed}×
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAutoFollow(!autoFollow)}
+              aria-pressed={autoFollow}
+              aria-label={autoFollow ? 'إيقاف المتابعة التلقائية' : 'تفعيل المتابعة التلقائية'}
+              title={autoFollow ? 'المتابعة التلقائية مفعّلة' : 'تفعيل المتابعة التلقائية'}
+              className={`audio-icon-btn rounded-lg border px-2 transition-colors ${
+                autoFollow
+                  ? 'border-accent/40 bg-accent/15 text-accent'
+                  : 'border-border-subtle bg-bg-base text-text-muted hover:border-accent/40 hover:text-accent'
+              }`}
+            >
+              <LocateFixed className="w-4 h-4" />
             </button>
 
           </div>

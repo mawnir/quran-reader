@@ -172,3 +172,17 @@ html {
     var(--audio-player-height) + env(safe-area-inset-bottom, 0px) + 1rem
   );
 }
+
+/* Audio-synchronized verse & word highlighting */
+.quran-verse-active {
+  background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-radius: 0.25rem;
+}
+
+.quran-word-active {
+  background-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  color: var(--accent);
+  border-radius: 0.25rem;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}

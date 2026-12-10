@@ -39,3 +39,33 @@ export interface SurahAudio {
   arabic: string;
   audio: string;
 }
+
+export interface WordTiming {
+  /** 0-based word index within the verse */
+  i: number;
+  /** Start time in seconds */
+  s: number;
+  /** End time in seconds */
+  e: number;
+}
+
+export interface VerseTiming {
+  /** 1-based verse number */
+  v: number;
+  /** Start time in seconds */
+  s: number;
+  /** End time in seconds */
+  e: number;
+  /** Word-level timings */
+  w: WordTiming[];
+}
+
+export interface SurahTimings {
+  surah: number;
+  verses: VerseTiming[];
+}
+
+export interface ActiveAudioPosition {
+  verse: number;
+  wordIndex: number | null;
+}

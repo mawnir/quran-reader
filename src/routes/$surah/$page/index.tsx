@@ -6,12 +6,13 @@ import { ChapterInfo, Verse } from '../../../utils/types';
 import hizbData from '../../../data/hizb_data.json';
 import { useTheme } from '../../../utils/useTheme';
 import { useAudioPlayer } from '../../../context/AudioPlayerContext';
+import { useAudioFollow } from '../../../utils/useAudioFollow';
 import { findSurahBySlug } from '../../../utils/quranUtils';
 import { Header } from '../../../components/Header';
 import { Pagination } from '../../../components/Pagination';
 import { SurahHeader } from '../../../components/SurahHeader';
 import { LoadingState, ErrorState } from '../../../components/States';
-import { X, Bookmark, ChevronRight, MoreVertical } from 'lucide-react';
+import { X, Bookmark, ChevronRight, MoreVertical, Play } from 'lucide-react';
 import { isBookmarked, toggleBookmark } from '../../../utils/bookmarks';
 import { explainWord, translateEnglishToArabic } from '@/src/services/groqService';
 
@@ -125,7 +126,8 @@ function SurahPageRouteComponent() {
     const { surah, page } = params;
 
     const { theme, toggleTheme } = useTheme();
-    const { setSurahNumber } = useAudioPlayer();
+    const { setSurahNumber, activePosition, timings, seekToVerse } = useAudioPlayer();
+    const versesContainerRef = useRef<HTMLDivElement>(null);
 
     const [chapters, setChapters] = useState<ChapterInfo[]>([]);
     const [verses, setVerses] = useState<Verse[]>([]);
@@ -244,6 +246,13 @@ function SurahPageRouteComponent() {
 
     const totalPages = activeSurahPages.length;
     const safePageIndex = Math.min(pageIndex, Math.max(0, totalPages - 1));
+
+    useAudioFollow({
+        surahSlug: surah || '',
+        activeSurahPages,
+        safePageIndex,
+        versesContainerRef,
+    });
 
     useEffect(() => {
         setBookmarked(isBookmarked(surah || '', safePageIndex + 1));
@@ -632,6 +641,7 @@ function SurahPageRouteComponent() {
 
                         <AnimatePresence mode="wait">
                             <motion.div
+                                ref={versesContainerRef}
                                 key={safePageIndex}
                                 initial={{ opacity: 0, y: 4 }}
                                 animate={{ opacity: 1, y: 0 }}
@@ -642,24 +652,38 @@ function SurahPageRouteComponent() {
                                 <p className="font-hafs-uthmanic font-bold text-2xl sm:text-2xl md:text-3xl leading-[2.3] sm:leading-[2.6] md:leading-[2.8] text-text-base text-justify">
                                     {versesOnCurrentPage.map((verse) => {
                                         const words = verse.text.trim().split(/\s+/).filter(Boolean);
+                                        const isVerseActive = activePosition?.verse === verse.verse;
                                         return (
                                             <React.Fragment key={verse.verse}>
-                                                {words.map((w, i) => (
-                                                    <span
-                                                        key={i}
-                                                        className="inline rounded transition-colors active:bg-accent/15 select-none"
-                                                        onClick={(e) => handleWordClick(e, i, verse.chapter, verse.verse, w)}
-                                                        onContextMenu={(e) => handleWordContextMenu(e, w, verse.text)}
-                                                        onTouchStart={() => handleWordTouchStart(w, verse.text)}
-                                                        onTouchEnd={cancelLongPress}
-                                                        onTouchMove={cancelLongPress}
-                                                    >
-                                                        {w}{i < words.length - 1 ? ' ' : ''}
-                                                    </span>
-                                                ))}
+                                                <span data-verse={verse.verse} className="inline">
+                                                    {words.map((w, i) => {
+                                                        const isWordActive = isVerseActive && activePosition?.wordIndex === i;
+                                                        return (
+                                                            <span
+                                                                key={i}
+                                                                className={`inline rounded transition-colors duration-150 active:bg-accent/15 select-none ${
+                                                                    isWordActive
+                                                                        ? 'quran-word-active'
+                                                                        : isVerseActive
+                                                                            ? 'quran-verse-active'
+                                                                            : ''
+                                                                }`}
+                                                                onClick={(e) => handleWordClick(e, i, verse.chapter, verse.verse, w)}
+                                                                onContextMenu={(e) => handleWordContextMenu(e, w, verse.text)}
+                                                                onTouchStart={() => handleWordTouchStart(w, verse.text)}
+                                                                onTouchEnd={cancelLongPress}
+                                                                onTouchMove={cancelLongPress}
+                                                            >
+                                                                {w}{i < words.length - 1 ? ' ' : ''}
+                                                            </span>
+                                                        );
+                                                    })}
+                                                </span>
                                                 {' '}
                                                 <span
-                                                    className="inline-flex font-hafs-uthmanic mx-1.5 text-accent text-md cursor-pointer"
+                                                    className={`inline-flex font-hafs-uthmanic mx-1.5 text-accent text-md cursor-pointer transition-transform duration-150 ${
+                                                        isVerseActive ? 'scale-110 font-bold' : ''
+                                                    }`}
                                                     onClick={() => openTafsir(verse.chapter, verse.verse)}
                                                 >
                                                     {new Intl.NumberFormat('ar-EG').format(verse.verse)}
@@ -786,12 +810,28 @@ function SurahPageRouteComponent() {
                                         · الآية {tafsir.verse ? new Intl.NumberFormat('ar-EG').format(tafsir.verse) : ''}
                                     </p>
                                 </div>
-                                <button
-                                    onClick={closeTafsir}
-                                    className="text-text-muted hover:text-text-base transition-colors"
-                                >
-                                    <X size={20} />
-                                </button>
+                                <div className="flex items-center gap-2">
+                                    {timings && tafsir.verse != null && tafsir.surah === selectedSurah && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                seekToVerse(tafsir.verse!, true);
+                                                closeTafsir();
+                                            }}
+                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent/10 text-accent text-xs font-medium hover:bg-accent/20 transition-colors"
+                                            title="تشغيل التلاوة من هذه الآية"
+                                        >
+                                            <Play size={13} fill="currentColor" />
+                                            <span>استمع</span>
+                                        </button>
+                                    )}
+                                    <button
+                                        onClick={closeTafsir}
+                                        className="text-text-muted hover:text-text-base transition-colors"
+                                    >
+                                        <X size={20} />
+                                    </button>
+                                </div>
                             </div>
 
                             {/* Tabs */}

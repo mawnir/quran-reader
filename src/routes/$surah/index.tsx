@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createFileRoute, useNavigate, useParams } from '@tanstack/react-router';
 import { motion, AnimatePresence } from 'motion/react';
 import { fetchSurahInfo, fetchQuranText } from '../../services/api';
@@ -6,6 +6,7 @@ import { ChapterInfo, Verse } from '../../utils/types';
 import hizbData from '../../data/hizb_data.json';
 import { useTheme } from '../../utils/useTheme';
 import { useAudioPlayer } from '../../context/AudioPlayerContext';
+import { useAudioFollow } from '../../utils/useAudioFollow';
 import { findSurahBySlug } from '../../utils/quranUtils';
 import { isBookmarked, toggleBookmark } from '../../utils/bookmarks';
 import { Header } from '../../components/Header';
@@ -31,7 +32,8 @@ function SurahSlugRouteComponent() {
 
   console.log("surah", surah);
   const { theme, toggleTheme } = useTheme();
-  const { setSurahNumber } = useAudioPlayer();
+  const { setSurahNumber, activePosition } = useAudioPlayer();
+  const versesContainerRef = useRef<HTMLDivElement>(null);
 
   const [chapters, setChapters] = useState<ChapterInfo[]>([]);
   const [verses, setVerses] = useState<Verse[]>([]);
@@ -118,6 +120,13 @@ function SurahSlugRouteComponent() {
 
   const totalPages = activeSurahPages.length;
   const safePageIndex = Math.min(currentPageIndex, Math.max(0, totalPages - 1));
+
+  useAudioFollow({
+    surahSlug: surah || '',
+    activeSurahPages,
+    safePageIndex,
+    versesContainerRef,
+  });
 
   useEffect(() => {
     setBookmarked(isBookmarked(surah || '', safePageIndex + 1));
@@ -229,6 +238,7 @@ function SurahSlugRouteComponent() {
             {/* Verses Container */}
             <AnimatePresence mode="wait">
               <motion.div
+                ref={versesContainerRef}
                 key={currentPageIndex}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -237,14 +247,41 @@ function SurahSlugRouteComponent() {
                 className="bg-bg-surface border border-border-subtle rounded-2xl p-1 sm:p-8 md:p-12 shadow-xs mb-8"
               >
                 <p className="font-hafs-uthmanic font-bold text-2xl sm:text-2xl md:text-3xl leading-[2.3] sm:leading-[2.6] md:leading-[2.8] text-text-base text-justify">
-                  {versesOnCurrentPage.map((verse) => (
-                    <React.Fragment key={verse.verse}>
-                      <span className="inline">{verse.text}</span>
-                      <span className="inline-flex font-hafs-uthmanic mx-1.5 text-accent text-md">
-                        {new Intl.NumberFormat('ar-EG').format(verse.verse)}
-                      </span>
-                    </React.Fragment>
-                  ))}
+                  {versesOnCurrentPage.map((verse) => {
+                    const words = verse.text.trim().split(/\s+/).filter(Boolean);
+                    const isVerseActive = activePosition?.verse === verse.verse;
+                    return (
+                      <React.Fragment key={verse.verse}>
+                        <span data-verse={verse.verse} className="inline">
+                          {words.map((w, i) => {
+                            const isWordActive = isVerseActive && activePosition?.wordIndex === i;
+                            return (
+                              <span
+                                key={i}
+                                className={`inline transition-colors duration-150 ${
+                                  isWordActive
+                                    ? 'quran-word-active'
+                                    : isVerseActive
+                                      ? 'quran-verse-active'
+                                      : ''
+                                }`}
+                              >
+                                {w}{i < words.length - 1 ? ' ' : ''}
+                              </span>
+                            );
+                          })}
+                        </span>
+                        {' '}
+                        <span
+                          className={`inline-flex font-hafs-uthmanic mx-1.5 text-accent text-md transition-transform duration-150 ${
+                            isVerseActive ? 'scale-110 font-bold' : ''
+                          }`}
+                        >
+                          {new Intl.NumberFormat('ar-EG').format(verse.verse)}
+                        </span>
+                      </React.Fragment>
+                    );
+                  })}
                 </p>
               </motion.div>
             </AnimatePresence>
