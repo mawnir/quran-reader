@@ -9,7 +9,7 @@ const timingsCache = new Map<number, SurahTimings | null>();
 // Resolve the audio entry for the surah currently being read.
 export const getSurahAudio = (surahNumber: number | null): SurahAudio | null => {
   if (surahNumber == null) return null;
-  return surahAudioList.find((item) => item.id === surahNumber) ?? null;
+  return surahAudioList.find((entry) => entry.id === surahNumber) ?? null;
 };
 
 /**
@@ -73,9 +73,21 @@ export const findActiveAudioPosition = (
     }
   }
 
-  // If between verses (short pause), snap to the upcoming/nearest verse only if within range
+  // Between verses (pause): keep the highlight on the nearest word instead of
+  // clearing it, so it doesn't flicker off once per verse.
   if (verseMatch === -1) {
-    return null;
+    const prev = verses[lo - 1];
+    const next = verses[lo];
+    const prevPos = prev
+      ? { verse: prev.v, wordIndex: prev.w.length ? prev.w[prev.w.length - 1].i : null }
+      : null;
+    const nextPos = next
+      ? { verse: next.v, wordIndex: next.w.length ? next.w[0].i : null }
+      : null;
+    if (prevPos && nextPos) {
+      return timeSeconds - prev.e <= next.s - timeSeconds ? prevPos : nextPos;
+    }
+    return prevPos;
   }
 
   const activeVerse = verses[verseMatch];
@@ -99,6 +111,12 @@ export const findActiveAudioPosition = (
       wordIndex = w.i;
       break;
     }
+  }
+
+  // Between words inside a verse: highlight the word just recited.
+  if (wordIndex === null) {
+    const prevWord = [...words].reverse().find((w) => timeSeconds >= w.e);
+    wordIndex = prevWord ? prevWord.i : words[0].i;
   }
 
   return { verse: activeVerse.v, wordIndex };

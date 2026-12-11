@@ -5,6 +5,7 @@ import { Bookmark, BookmarkX, BookOpen, Trash2 } from 'lucide-react';
 import { getBookmarks, removeBookmark, Bookmark as BookmarkType } from '../utils/bookmarks';
 import { useTheme } from '../utils/useTheme';
 import { Header } from '../components/Header';
+import { useAudioPlayer } from '../context/AudioPlayerContext';
 
 export const Route = createFileRoute('/bookmarks')({
     component: BookmarksRouteComponent,
@@ -13,6 +14,11 @@ export const Route = createFileRoute('/bookmarks')({
 function BookmarksRouteComponent() {
     const navigate = useNavigate();
     const { theme, toggleTheme } = useTheme();
+    const { setSurahNumber } = useAudioPlayer();
+
+    useEffect(() => {
+        setSurahNumber(null);
+    }, [setSurahNumber]);
     const [bookmarks, setBookmarks] = useState<BookmarkType[]>([]);
 
     useEffect(() => {

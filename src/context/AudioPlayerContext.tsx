@@ -33,7 +33,12 @@ interface AudioPlayerContextValue {
 const AudioPlayerContext = createContext<AudioPlayerContextValue | null>(null);
 
 export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [surahNumber, setSurahNumber] = useState<number | null>(null);
+  const [surahNumber, setSurahNumberState] = useState<number | null>(null);
+
+  const setSurahNumber = useCallback((next: number | null) => {
+    setSurahNumberState((prev) => (prev === next ? prev : next));
+  }, []);
+
   const [playing, setPlaying] = useState(false);
   const [timings, setTimings] = useState<SurahTimings | null>(null);
   const [activePosition, setActivePositionState] = useState<ActiveAudioPosition | null>(null);
@@ -115,6 +120,7 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }),
     [
       surahNumber,
+      setSurahNumber,
       playing,
       timings,
       activePosition,

@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "align:audio": "tsx scripts/align-rayan-audio.ts"  //bun run align:audio -- --surah 18
+    "align:audio": "tsx scripts/align-rayan-audio.ts",
+    "align:anchored": "tsx scripts/align-verse-anchored.ts",
+    "normalize:audio": "sh scripts/normalize-audio.sh"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

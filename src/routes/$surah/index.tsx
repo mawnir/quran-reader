@@ -78,9 +78,12 @@ function SurahSlugRouteComponent() {
   // Let the sticky player detect the surah being read. Clearing on unmount
   // hides the bar on non-reader routes, while page-to-page navigation simply
   // swaps the track because the player lives in the root layout.
+  // No unmount cleanup, and ignore the initial null while chapter data is
+  // loading: clearing/flickering to null when navigating to the paged reader
+  // pauses/resets playback (and used to orphan the <audio> element, heard as
+  // two overlapping sounds). Non-reader routes clear it on mount.
   useEffect(() => {
-    setSurahNumber(selectedSurah);
-    return () => setSurahNumber(null);
+    if (selectedSurah != null) setSurahNumber(selectedSurah);
   }, [selectedSurah, setSurahNumber]);
 
   const activeSurahVerses = useMemo(() => {

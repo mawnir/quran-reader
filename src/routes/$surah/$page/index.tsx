@@ -183,9 +183,10 @@ function SurahPageRouteComponent() {
 
     // Keep the player in sync with the surah being read. The player itself is
     // mounted in the root layout, so turning pages never interrupts playback.
+    // No unmount cleanup, and ignore initial null while data loads
+    // (see $surah/index.tsx): non-reader routes clear it on mount.
     useEffect(() => {
-        setSurahNumber(selectedSurah);
-        return () => setSurahNumber(null);
+        if (selectedSurah != null) setSurahNumber(selectedSurah);
     }, [selectedSurah, setSurahNumber]);
 
     const activeSurahVerses = useMemo(() => {

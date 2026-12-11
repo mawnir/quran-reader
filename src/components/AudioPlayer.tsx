@@ -95,14 +95,20 @@ export const AudioPlayer: React.FC = () => {
     audio.load();
   }, [track?.id, setPlaying, setActivePosition]);
 
+  // A removed-from-DOM media element can keep playing in some browsers, so
+  // pause explicitly on unmount instead of relying on removal to stop it.
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause();
+    };
+  }, []);
+
   // Playback rate survives track changes on the same <audio> element, but
   // reapply it after a reload so a fresh media source always honours the choice.
   useEffect(() => {
     const audio = audioRef.current;
     if (audio) audio.playbackRate = speed;
   }, [speed, track?.id]);
-
-  if (!track) return null;
 
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
@@ -152,15 +158,12 @@ export const AudioPlayer: React.FC = () => {
   };
 
   return (
-    <aside
-      dir="rtl"
-      aria-label="مشغل التلاوة"
-      className="audio-player-bar fixed inset-x-0 bottom-0 z-40 backdrop-blur-md shadow-[0_-4px_24px_rgba(15,23,42,0.06)]"
-      style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom, 0px))' }}
-    >
+    <>
+      {/* The <audio> stays mounted even with no track: unmounting it while it
+          plays can leave a detached element sounding next to the new one. */}
       <audio
         ref={audioRef}
-        src={track.audio}
+        src={track?.audio}
         preload="metadata"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
@@ -183,7 +186,14 @@ export const AudioPlayer: React.FC = () => {
         }}
       />
 
-      <div className="max-w-5xl mx-auto px-3 sm:px-6 pt-2.5">
+      {track && (
+        <aside
+          dir="rtl"
+          aria-label="مشغل التلاوة"
+          className="audio-player-bar fixed inset-x-0 bottom-0 z-40 backdrop-blur-md shadow-[0_-4px_24px_rgba(15,23,42,0.06)]"
+          style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom, 0px))' }}
+        >
+          <div className="max-w-5xl mx-auto px-3 sm:px-6 pt-2.5">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -281,8 +291,10 @@ export const AudioPlayer: React.FC = () => {
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
-        </div>
-      </div>
-    </aside>
+          </div>
+          </div>
+        </aside>
+      )}
+    </>
   );
 };

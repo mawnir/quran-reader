@@ -9,6 +9,7 @@ import { SearchBar } from '../components/SearchBar';
 import { SurahCard } from '../components/SurahCard';
 import { SearchResultsView } from '../components/SearchResultsView';
 import { LoadingState, ErrorState } from '../components/States';
+import { useAudioPlayer } from '../context/AudioPlayerContext';
 
 export const Route = createFileRoute('/')({
   component: IndexRouteComponent,
@@ -17,6 +18,13 @@ export const Route = createFileRoute('/')({
 function IndexRouteComponent() {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
+  const { setSurahNumber } = useAudioPlayer();
+
+  // Leaving the reader: hide/stop the player (reader routes no longer clear
+  // on unmount, that flicker interrupted playback between reader pages).
+  useEffect(() => {
+    setSurahNumber(null);
+  }, [setSurahNumber]);
 
   const [chapters, setChapters] = useState<ChapterInfo[]>([]);
   const [verses, setVerses] = useState<Verse[]>([]);

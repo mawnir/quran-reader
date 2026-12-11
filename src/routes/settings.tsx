@@ -17,6 +17,7 @@ import {
 import { useTheme } from '../utils/useTheme';
 import { Header } from '../components/Header';
 import { GROK_API_KEY_STORAGE } from '../services/groqService';
+import { useAudioPlayer } from '../context/AudioPlayerContext';
 
 export const Route = createFileRoute('/settings')({
     component: SettingsRouteComponent,
@@ -25,6 +26,11 @@ export const Route = createFileRoute('/settings')({
 function SettingsRouteComponent() {
     const navigate = useNavigate();
     const { theme, toggleTheme } = useTheme();
+    const { setSurahNumber } = useAudioPlayer();
+
+    useEffect(() => {
+        setSurahNumber(null);
+    }, [setSurahNumber]);
 
     const [apiKey, setApiKey] = useState('');
     const [savedKey, setSavedKey] = useState('');
