@@ -64,6 +64,10 @@ async function sendPush(subscription, payload) {
   });
 }
 
+export const config = {
+  path: "/api/push-subscribe",
+};
+
 export default async (req) => {
   const store = getStore(STORE_NAME);
 

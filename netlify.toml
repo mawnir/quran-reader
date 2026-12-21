@@ -1,9 +1,3 @@
-# Function API first — keep it out of the SPA catch-all below.
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/:splat"
-  status = 200
-
 [[redirects]]
   from = "/*"
   to = "/"
