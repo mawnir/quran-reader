@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Bookmark, Settings } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useSettingsSheet } from '../context/SettingsSheetContext';
+import { SurahReminderButton } from './SurahReminderButton';
 
 interface HeaderProps {
   surahTitle?: string | null;
@@ -13,6 +14,8 @@ interface HeaderProps {
   progressPercent?: number | null;
   isBookmarked?: boolean;
   onToggleBookmark?: () => void;
+  /** When set, shows a bell button to set the daily reminder for this surah. */
+  reminderSurah?: { slug: string; arabicName: string } | null;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -25,6 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
   progressPercent,
   isBookmarked = false,
   onToggleBookmark,
+  reminderSurah,
 }) => {
   const navigate = useNavigate();
   const handleSettings = () => navigate({ to: '/settings' });
@@ -65,6 +69,10 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <div className="flex items-center gap-2">
+          {reminderSurah && (
+            <SurahReminderButton slug={reminderSurah.slug} arabicName={reminderSurah.arabicName} />
+          )}
+
           {onToggleBookmark && (
             <button
               onClick={onToggleBookmark}

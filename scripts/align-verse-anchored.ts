@@ -69,6 +69,19 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/**
+ * Expected-duration weight of a word: one unit per consonant, plus the extra
+ * hold of madd (2 counts and up), shadda and tanween. Used only for the
+ * duration/boundary priors, never for token-sequence matching.
+ */
+function arabicWeight(text: string): number {
+  const consonants = normalizeArabicChars(text).length;
+  const madd = (text.match(/[\u0653\u0670\u06E5\u06E6]/g) ?? []).length;
+  const shadda = (text.match(/\u0651/g) ?? []).length;
+  const tanween = (text.match(/[\u064B-\u064D]/g) ?? []).length;
+  return Math.max(1, consonants + 1.5 * madd + 0.8 * shadda + 0.6 * tanween);
+}
+
 /** Consonant tokens (absolute seconds) from raw model tokens, vowels folded in. */
 function extractConsonantTokens(
   tokens: Array<{ name: string; firstMs: number; lastMs: number }>,
@@ -149,6 +162,8 @@ interface ExpectedWord {
   /** 0-based word index, or -1 for intro pseudo-words (alignment only). */
   wordIndex: number;
   chars: string;
+  /** Duration weight: consonants plus extra hold for madd/shadda/tanween. */
+  weight: number;
 }
 
 interface SegmentWordResult {
@@ -178,12 +193,12 @@ function alignSegmentWords(
   const results: SegmentWordResult[] = words.map(() => ({ s: segStart, e: segStart, anchored: false, matchedChars: 0 }));
   if (m === 0) return results;
 
-  const totalChars = words.reduce((sum, w) => sum + w.chars.length, 0);
+  const totalWeight = words.reduce((sum, w) => sum + w.weight, 0);
   const segDur = Math.max(0.3, segEnd - segStart);
   const cumBefore: number[] = [];
   {
     let c = 0;
-    for (const w of words) { cumBefore.push(c); c += w.chars.length; }
+    for (const w of words) { cumBefore.push(c); c += w.weight; }
   }
   const tokenStr = tokens.map((t) => t.ch);
 
@@ -195,8 +210,8 @@ function alignSegmentWords(
   for (let k = 0; k < m; k++) {
     const w = words[k];
     const len = Math.max(1, w.chars.length);
-    const expectedStart = segStart + segDur * (cumBefore[k] / Math.max(1, totalChars));
-    const expectedDur = Math.max(0.08, segDur * (len / Math.max(1, totalChars)));
+    const expectedStart = segStart + segDur * (cumBefore[k] / Math.max(1, totalWeight));
+    const expectedDur = Math.max(0.08, segDur * (w.weight / Math.max(1, totalWeight)));
     for (let j = 0; j <= n; j++) {
       if (dp[at(k, j)] <= -1e8) continue;
       const maxT = Math.min(len + 2, n - j);
@@ -208,7 +223,9 @@ function alignSegmentWords(
           const spanStart = tokens[j].firstSec;
           const spanDur = Math.max(0.02, tokens[j + t - 1].endSec - spanStart);
           const durPen = Math.min(1.5, Math.abs(Math.log((spanDur + 0.08) / (expectedDur + 0.08))) * 1.2);
-          const boundPen = Math.min(1.8, (Math.abs(spanStart - expectedStart) / segDur) * 4);
+          // A late start is more perceptible than an early one: penalize it more.
+          const late = spanStart - expectedStart;
+          const boundPen = Math.min(1.8, (Math.abs(late) / segDur) * (late > 0 ? 6 : 3));
           score = seqScore(w.chars, tokenStr.slice(j, j + t).join('')) - durPen - boundPen;
         }
         const next = dp[at(k, j)] + score;
@@ -252,13 +269,13 @@ function alignSegmentWords(
     while (next < m && !results[next].anchored) next++;
     const spanStart = k > 0 ? results[k - 1].e : segStart;
     let spanEnd = next < m ? results[next].s : segEnd;
-    const runChars = words.slice(k, next).reduce((sum, w) => sum + Math.max(1, w.chars.length), 0);
+    const runWeight = words.slice(k, next).reduce((sum, w) => sum + Math.max(1, w.weight), 0);
     // Collapsed run (neighbours share a timestamp): expand at a typical
     // per-char rate so the words get non-zero width instead of stacking.
-    if (!(spanEnd > spanStart)) spanEnd = spanStart + runChars * 0.15;
+    if (!(spanEnd > spanStart)) spanEnd = spanStart + runWeight * 0.12;
     let cur = spanStart;
     for (let x = k; x < next; x++) {
-      const share = Math.max(0, spanEnd - spanStart) * (Math.max(1, words[x].chars.length) / Math.max(1, runChars));
+      const share = Math.max(0, spanEnd - spanStart) * (Math.max(1, words[x].weight) / Math.max(1, runWeight));
       results[x].s = cur;
       results[x].e = x === next - 1 ? Math.max(cur, spanEnd) : cur + share;
       cur = results[x].e;
@@ -324,6 +341,12 @@ async function main() {
     process.exit(1);
   }
 
+  // Recognized tokens per verse slice, so the DP can be re-tuned without paying
+  // for recognition again. Keyed by the slice bounds it was recognized on.
+  const tokenCachePath = join(CACHE_DIR, `${padded}.verse-tokens.json`);
+  const tokenCache: Record<string, Array<{ name: string; firstMs: number; lastMs: number }>> =
+    existsSync(tokenCachePath) ? JSON.parse(readFileSync(tokenCachePath, 'utf8')) : {};
+
   const anchors = JSON.parse(readFileSync(timingsPath, 'utf8')) as SurahTimings;
   const quranSurahs = JSON.parse(readFileSync(QURAN_JSON_PATH, 'utf8')) as QuranJsonSurah[];
   const quranSurah = quranSurahs.find((q) => q.id === surahId);
@@ -379,7 +402,13 @@ async function main() {
       const endSample = Math.min(samples.length, Math.ceil(end * SAMPLE_RATE));
       const slice = samples.subarray(startSample, endSample);
 
-      const rawTokens = await recognizeSlice(model, slice);
+      const cacheKey = `${start.toFixed(2)}-${end.toFixed(2)}`;
+      let rawTokens = tokenCache[cacheKey];
+      if (!rawTokens) {
+        rawTokens = await recognizeSlice(model, slice);
+        tokenCache[cacheKey] = rawTokens;
+        writeFileSync(tokenCachePath, JSON.stringify(tokenCache));
+      }
       const recognized = extractConsonantTokens(rawTokens, start);
 
       // Build expected words for this verse (+ optional intro pseudo-words on verse 1).
@@ -392,7 +421,7 @@ async function main() {
         for (const intro of intros) {
           for (const part of intro.split(' ')) {
             const norm = normalizeArabicChars(part);
-            if (norm) expectedWords.push({ wordIndex: -1, chars: norm });
+            if (norm) expectedWords.push({ wordIndex: -1, chars: norm, weight: arabicWeight(part) });
           }
         }
       }
@@ -400,7 +429,7 @@ async function main() {
       const words = verse.text.trim().split(/\s+/).filter(Boolean);
       words.forEach((w, wIdx) => {
         const norm = normalizeArabicChars(w);
-        expectedWords.push({ wordIndex: wIdx, chars: norm.length > 0 ? norm : 'ا' });
+        expectedWords.push({ wordIndex: wIdx, chars: norm.length > 0 ? norm : 'ا', weight: arabicWeight(w) });
       });
       const totalChars = expectedWords.reduce((sum, w) => sum + w.chars.length, 0);
 

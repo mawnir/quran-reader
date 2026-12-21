@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../utils/useTheme';
 import { GROK_API_KEY_STORAGE } from '../services/groqService';
+import { ReminderSettings } from './ReminderSettings';
 export function SettingsSheet() {
     const { isOpen, close } = useSettingsSheet();
     const { theme, toggleTheme } = useTheme();
@@ -131,6 +132,9 @@ export function SettingsSheet() {
                                         <ArrowLeft className="w-4 h-4 text-text-muted group-hover:text-accent transition-colors" />
                                     </Link>
                                 </div>
+
+                                {/* Daily reminder (Web Push) */}
+                                <ReminderSettings />
 
                                 {/* API Key */}
                                 <div className="bg-bg-surface border border-border-subtle rounded-2xl px-4 py-4 space-y-4">

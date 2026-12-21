@@ -7,7 +7,7 @@ import hizbData from '../../../data/hizb_data.json';
 import { useTheme } from '../../../utils/useTheme';
 import { useAudioPlayer } from '../../../context/AudioPlayerContext';
 import { useAudioFollow } from '../../../utils/useAudioFollow';
-import { findSurahBySlug } from '../../../utils/quranUtils';
+import { findSurahBySlug, getSurahSlug } from '../../../utils/quranUtils';
 import { Header } from '../../../components/Header';
 import { Pagination } from '../../../components/Pagination';
 import { SurahHeader } from '../../../components/SurahHeader';
@@ -624,6 +624,11 @@ function SurahPageRouteComponent() {
                 progressPercent={activeSurahInfo ? surahProgressPercent : null}
                 isBookmarked={bookmarked}
                 onToggleBookmark={handleBookmarkToggle}
+                reminderSurah={
+                    activeSurahInfo
+                        ? { slug: getSurahSlug(activeSurahInfo), arabicName: activeSurahInfo.arabicname }
+                        : null
+                }
             />
 
             <main className="max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8 w-full flex-1"

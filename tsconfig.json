@@ -28,5 +28,9 @@
       "vite-plugin-pwa/client",
       "vite/client"
     ]
-  }
+  },
+  "exclude": [
+    "src/sw.ts",
+    "netlify"
+  ]
 }

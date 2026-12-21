@@ -11,10 +11,12 @@
     "lint": "tsc --noEmit",
     "align:audio": "tsx scripts/align-rayan-audio.ts",
     "align:anchored": "tsx scripts/align-verse-anchored.ts",
+    "polish:timings": "tsx scripts/polish-timings.ts",
     "normalize:audio": "sh scripts/normalize-audio.sh"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
+    "@netlify/blobs": "^11.1.15",
     "@tailwindcss/vite": "^4.1.14",
     "@tanstack/react-router": "^1.170.18",
     "@vitejs/plugin-react": "^5.0.4",
@@ -25,7 +27,10 @@
     "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^6.2.3"
+    "vite": "^6.2.3",
+    "web-push": "^4.0.0",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1"
   },
   "devDependencies": {
     "@quran-lab/tajweedformer": "^4.1.0",

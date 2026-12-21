@@ -18,6 +18,7 @@ import { useTheme } from '../utils/useTheme';
 import { Header } from '../components/Header';
 import { GROK_API_KEY_STORAGE } from '../services/groqService';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
+import { ReminderSettings } from '../components/ReminderSettings';
 
 export const Route = createFileRoute('/settings')({
     component: SettingsRouteComponent,
@@ -122,6 +123,9 @@ function SettingsRouteComponent() {
                             <ArrowLeft className="w-4 h-4 text-text-muted group-hover:text-accent transition-colors" />
                         </Link>
                     </div>
+
+                    {/* Daily reminder (Web Push) */}
+                    <ReminderSettings />
 
                     {/* API Key */}
                     <div className="bg-bg-surface border border-border-subtle rounded-2xl px-4 py-4 space-y-4">

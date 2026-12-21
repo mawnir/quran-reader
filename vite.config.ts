@@ -15,6 +15,9 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
+        strategies: 'injectManifest', // custom src/sw.ts (precache + Web Push handlers)
+        srcDir: 'src',
+        filename: 'sw.ts',
         registerType: 'autoUpdate', // auto-installs new versions in the background
         includeAssets: ['favicon.svg', 'apple-touch-icon.png'], // any static files in /public
         manifest: {
@@ -44,7 +47,7 @@ export default defineConfig(() => {
             },
           ],
         },
-        workbox: {
+        injectManifest: {
           // Precache everything Workbox can find in the build output —
           // this covers your JS bundle (which includes quran_data.json), CSS, fonts
           globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico}'],
@@ -54,6 +57,7 @@ export default defineConfig(() => {
         },
         devOptions: {
           enabled: true, // lets you test the service worker in `vite dev`, not just build
+          type: 'module', // required for injectManifest service workers in dev
         },
       }),
     ],
