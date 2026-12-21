@@ -315,11 +315,3 @@ export async function disableReminder(): Promise<ReminderPrefs> {
     saveReminderPrefs(disabled);
     return disabled;
 }
-
-/** Send a real push through the server, to verify the full pipeline on-device. */
-export async function sendTestNotification(surah: ReminderSurah | null = null): Promise<void> {
-    const registration = await getRegistration();
-    const subscription = await registration.pushManager.getSubscription();
-    if (!subscription) throw new Error('NOT_SUBSCRIBED');
-    await postToServer({ action: 'test', subscription: subscription.toJSON(), surah });
-}

@@ -1,7 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import crypto from "node:crypto";
-import * as webpush from "web-push";
-import { buildReminderPayload, parseSurahInput } from "../lib/reminder-payload.mjs";
+import { parseSurahInput } from "../lib/reminder-payload.mjs";
 
 const STORE_NAME = "push-subscriptions";
 
@@ -43,27 +42,6 @@ function isValidTimeZone(timeZone) {
   }
 }
 
-/** Returns false when the VAPID env vars are not set on Netlify yet. */
-function configureVapid() {
-  const publicKey =
-    process.env.VAPID_PUBLIC_KEY || process.env.VITE_VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  if (!publicKey || !privateKey) return false;
-  webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT || "mailto:quran-reader@example.com",
-    publicKey,
-    privateKey,
-  );
-  return true;
-}
-
-async function sendPush(subscription, payload) {
-  await webpush.sendNotification(subscription, JSON.stringify(payload), {
-    TTL: 60 * 60,
-    urgency: "high",
-  });
-}
-
 export const config = {
   path: "/api/push-subscribe",
 };
@@ -102,29 +80,6 @@ export default async (req) => {
   }
 
   const surahParsed = parseSurahInput(body?.surah);
-
-  if (body?.action === "test") {
-    if (!isValidSubscription(body.subscription)) {
-      return json({ error: "INVALID_SUBSCRIPTION" }, 400);
-    }
-    if (!surahParsed.ok) {
-      return json({ error: "INVALID_SURAH" }, 400);
-    }
-    if (!configureVapid()) {
-      return json({ error: "VAPID_NOT_CONFIGURED" }, 500);
-    }
-    try {
-      await sendPush(body.subscription, buildReminderPayload(surahParsed.surah, { test: true }));
-      return json({ ok: true });
-    } catch (err) {
-      if (err?.statusCode === 404 || err?.statusCode === 410) {
-        await store.delete(endpointKey(body.subscription.endpoint)).catch(() => {});
-        return json({ error: "SUBSCRIPTION_EXPIRED" }, 410);
-      }
-      console.error("Test push failed:", err);
-      return json({ error: "PUSH_SEND_FAILED" }, 502);
-    }
-  }
 
   // Subscribe / update reminder time + surah for an endpoint.
   if (!isValidSubscription(body?.subscription)) {

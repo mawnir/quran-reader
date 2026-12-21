@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Bell, BellOff, AlertCircle, Check, Send } from 'lucide-react';
+import { Bell, BellOff, AlertCircle, Check } from 'lucide-react';
 import { SURAHS, findSurahOptionBySlug } from '../data/surahs';
 import {
     getReminderPrefs,
@@ -10,12 +10,11 @@ import {
     enableReminder,
     disableReminder,
     updateReminder,
-    sendTestNotification,
     reminderErrorMessage,
     type ReminderPrefs,
 } from '../utils/notifications';
 
-type BusyAction = 'enable' | 'disable' | 'test' | null;
+type BusyAction = 'enable' | 'disable' | null;
 
 export function ReminderSettings() {
     const [supported] = useState(isPushSupported);
@@ -116,20 +115,6 @@ export function ReminderSettings() {
         scheduleSync(next);
     };
 
-    const handleTest = async () => {
-        setBusy('test');
-        setError(null);
-        setNotice(null);
-        try {
-            await sendTestNotification(prefs.surah);
-            setNotice('تم إرسال إشعار تجريبي. إذا لم يصلك، تحقق من إعدادات الإشعارات للجهاز.');
-        } catch (err) {
-            setError(reminderErrorMessage(err));
-        } finally {
-            setBusy(null);
-        }
-    };
-
     const selectedSlug = prefs.surah?.slug ?? '';
 
     return (
@@ -220,17 +205,6 @@ export function ReminderSettings() {
                         >
                             <Bell className="w-4 h-4" />
                             {busy === 'enable' ? 'جارٍ التفعيل…' : 'تفعيل التذكير اليومي'}
-                        </button>
-                    )}
-
-                    {enabled && (
-                        <button
-                            onClick={handleTest}
-                            disabled={busy !== null}
-                            className="w-full py-2.5 rounded-xl text-sm font-medium transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95 border border-border-input text-text-heading hover:bg-bg-hover disabled:opacity-50"
-                        >
-                            <Send className="w-4 h-4" />
-                            {busy === 'test' ? 'جارٍ الإرسال…' : 'إرسال إشعار تجريبي'}
                         </button>
                     )}
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, BellOff, AlertCircle, Check, Send, X } from 'lucide-react';
+import { Bell, BellOff, AlertCircle, Check, X } from 'lucide-react';
 import {
     getReminderPrefs,
     saveReminderPrefs,
@@ -11,7 +11,6 @@ import {
     enableReminder,
     disableReminder,
     updateReminder,
-    sendTestNotification,
     reminderErrorMessage,
     REMINDER_CHANGED_EVENT,
     type ReminderPrefs,
@@ -22,7 +21,7 @@ interface SurahReminderButtonProps {
     arabicName: string;
 }
 
-type BusyAction = 'enable' | 'disable' | 'test' | null;
+type BusyAction = 'enable' | 'disable' | null;
 
 export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonProps) {
     const [open, setOpen] = useState(false);
@@ -154,20 +153,6 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
         }
     };
 
-    const handleTest = async () => {
-        setBusy('test');
-        setError(null);
-        setNotice(null);
-        try {
-            await sendTestNotification({ slug, arabicName });
-            setNotice('تم إرسال إشعار تجريبي. إذا لم يصلك، تحقق من إعدادات الإشعارات للجهاز.');
-        } catch (err) {
-            setError(reminderErrorMessage(err));
-        } finally {
-            setBusy(null);
-        }
-    };
-
     const triggerLabel = active
         ? `التذكير اليومي مفعّل لسورة ${arabicName}`
         : `تذكير بقراءة سورة ${arabicName}`;
@@ -265,26 +250,14 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
                                         )}
 
                                         {active ? (
-                                            <>
-                                                <div className="space-y-2">
-                                                    <button
-                                                        onClick={handleTest}
-                                                        disabled={busy !== null}
-                                                        className="w-full py-2.5 rounded-xl text-sm font-medium transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95 border border-border-input text-text-heading hover:bg-bg-hover disabled:opacity-50"
-                                                    >
-                                                        <Send className="w-4 h-4" />
-                                                        {busy === 'test' ? 'جارٍ الإرسال…' : 'إرسال إشعار تجريبي'}
-                                                    </button>
-                                                    <button
-                                                        onClick={handleDisable}
-                                                        disabled={busy !== null}
-                                                        className="w-full py-2.5 rounded-xl text-sm font-medium transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95 bg-red-500/10 text-red-600 hover:bg-red-500/20 disabled:opacity-50"
-                                                    >
-                                                        <BellOff className="w-4 h-4" />
-                                                        {busy === 'disable' ? 'جارٍ الإيقاف…' : 'إيقاف التذكير'}
-                                                    </button>
-                                                </div>
-                                            </>
+                                            <button
+                                                onClick={handleDisable}
+                                                disabled={busy !== null}
+                                                className="w-full py-2.5 rounded-xl text-sm font-medium transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95 bg-red-500/10 text-red-600 hover:bg-red-500/20 disabled:opacity-50"
+                                            >
+                                                <BellOff className="w-4 h-4" />
+                                                {busy === 'disable' ? 'جارٍ الإيقاف…' : 'إيقاف التذكير'}
+                                            </button>
                                         ) : (
                                             <button
                                                 onClick={handleEnable}
