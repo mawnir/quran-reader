@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'quran-reader-reminder';
-const SUBSCRIBE_ENDPOINT = '/.netlify/functions/push-subscribe';
+const SUBSCRIBE_ENDPOINT = '/api/push-subscribe';
 export const REMINDER_CHANGED_EVENT = 'quran-reminder-changed';
 
 export interface ReminderSurah {
@@ -72,23 +72,86 @@ export function saveReminderPrefs(prefs: ReminderPrefs): void {
     }
 }
 
+function codedError(code: string, details?: unknown): Error {
+    const error = new Error(code);
+    if (details !== undefined) {
+        (error as Error & { details?: string }).details = String(details);
+    }
+    return error;
+}
+
+/** Technical details, shown under the error so failures are diagnosable. */
+export function reminderErrorDetails(error: unknown): string | null {
+    const details = (error as Error & { details?: string } | null)?.details;
+    return details || null;
+}
+
 export function reminderErrorMessage(error: unknown): string {
     const code = error instanceof Error ? error.message : '';
+    const detail = reminderErrorDetails(error);
+    const suffix = detail ? `\nالتفاصيل: ${detail}` : '';
+
+    let message: string;
     switch (code) {
         case 'PERMISSION_DENIED':
-            return 'تم رفض إذن الإشعارات. فعّل الإشعارات لهذا الموقع من إعدادات المتصفح ثم حاول مرة أخرى.';
+            message = 'تم رفض إذن الإشعارات. فعّل الإشعارات لهذا الموقع من إعدادات المتصفح ثم حاول مرة أخرى.';
+            break;
         case 'PERMISSION_DISMISSED':
-            return 'لم يتم منح إذن الإشعارات.';
+            message = 'لم يتم منح إذن الإشعارات.';
+            break;
         case 'PUSH_UNSUPPORTED':
-            return 'الإشعارات غير مدعومة في هذا المتصفح. جرّب Chrome على Android.';
+            message = 'الإشعارات غير مدعومة في هذا المتصفح. جرّب Chrome على Android.';
+            break;
         case 'PUSH_NOT_CONFIGURED':
         case 'VAPID_NOT_CONFIGURED':
-            return 'الإشعارات غير مُعدّة على الخادم بعد. أضف مفاتيح VAPID في إعدادات Netlify ثم أعد النشر.';
+            message = 'الإشعارات غير مُعدّة على الخادم بعد. أضف مفاتيح VAPID في إعدادات Netlify ثم أعد النشر.';
+            break;
         case 'NOT_SUBSCRIBED':
-            return 'لا يوجد اشتراك إشعارات حالي. فعّل التذكير أولاً.';
+            message = 'لا يوجد اشتراك إشعارات حالي. فعّل التذكير أولاً.';
+            break;
+        case 'NETWORK_ERROR':
+            message = 'تعذر الاتصال بالخادم. تحقق من الشبكة ثم حاول مرة أخرى.';
+            break;
+        case 'PUSH_SUBSCRIBE_FAILED':
+            message = 'فشل الاشتراك في الإشعارات. تحقق من مفتاح VAPID العام المستخدم في البناء.';
+            break;
+        case 'SW_UNAVAILABLE':
+            message = 'عامل الخدمة (service worker) غير جاهز. أعد تحميل الصفحة ثم حاول مرة أخرى.';
+            break;
+        case 'INVALID_SUBSCRIPTION':
+            message = 'بيانات الاشتراك غير صالحة. أعد تفعيل التذكير من البداية.';
+            break;
+        case 'INVALID_TIME':
+        case 'INVALID_TIMEZONE':
+        case 'INVALID_SURAH':
+            message = 'بيانات التذكير غير صالحة. أعد اختيار الوقت والسورة ثم حاول مرة أخرى.';
+            break;
+        case 'SUBSCRIPTION_EXPIRED':
+            message = 'انتهى اشتراك الإشعارات. أعد تفعيل التذكير.';
+            break;
+        case 'PUSH_SEND_FAILED':
+            message = 'فشل إرسال الإشعار من الخادم. راجع سجلات الدالة على Netlify.';
+            break;
+        case 'HTTP_404':
+        case 'HTTP_405':
+            message = 'نقطة API غير موجودة. تأكد من نشر دوال Netlify وأن إعادة التوجيه /api/* مفعّلة.';
+            break;
+        case 'HTTP_500':
+        case 'HTTP_502':
+        case 'HTTP_503':
+            message = 'خطأ داخلي في الخادم. راجع سجلات الدالة push-subscribe على Netlify.';
+            break;
+        case 'NON_JSON_RESPONSE':
+            message = 'الخادم أعاد صفحة بدلاً من استجابة API. راجع إعدادات إعادة التوجيه على Netlify.';
+            break;
+        case 'VAPID_SERVER_ERROR':
+            message = 'خطأ في مفاتيح VAPID على الخادم. راجع متغيرات البيئة في Netlify.';
+            break;
         default:
-            return 'حدث خطأ أثناء الاتصال بالخادم. تحقق من الاتصال ثم حاول مرة أخرى.';
+            message = `استجابة غير متوقعة من الخادم (${code}). راجع سجلات الدالة على Netlify.`;
+            break;
     }
+    return message + suffix;
 }
 
 export function isPushSupported(): boolean {
@@ -117,30 +180,63 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 }
 
 async function postToServer(body: unknown): Promise<void> {
-    const res = await fetch(SUBSCRIBE_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-    });
-    if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        const serverError = (data as { error?: string } | null)?.error;
-        throw new Error(serverError ?? `Request failed (${res.status})`);
+    let res: Response;
+    try {
+        res = await fetch(SUBSCRIBE_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+    } catch (err) {
+        throw codedError('NETWORK_ERROR', err instanceof Error ? err.message : err);
+    }
+
+    const text = await res.text().catch(() => '');
+    let data: { ok?: boolean; error?: string } | null = null;
+    try {
+        data = JSON.parse(text) as { ok?: boolean; error?: string };
+    } catch {
+        // Non-JSON (usually an HTML error page or a SPA rewrite).
+    }
+
+    if (!res.ok || !data?.ok) {
+        const code =
+            data?.error ??
+            (data || res.status >= 500 ? `HTTP_${res.status}` : 'NON_JSON_RESPONSE');
+        throw codedError(code, `status=${res.status} body=${text.slice(0, 300)}`);
+    }
+}
+
+async function getRegistration(): Promise<ServiceWorkerRegistration> {
+    try {
+        return await navigator.serviceWorker.ready;
+    } catch (err) {
+        throw codedError('SW_UNAVAILABLE', err instanceof Error ? err.message : err);
     }
 }
 
 async function getOrCreateSubscription(): Promise<PushSubscription> {
-    const registration = await navigator.serviceWorker.ready;
-    const existing = await registration.pushManager.getSubscription();
+    const registration = await getRegistration();
+
+    let existing: PushSubscription | null;
+    try {
+        existing = await registration.pushManager.getSubscription();
+    } catch (err) {
+        throw codedError('SW_UNAVAILABLE', err instanceof Error ? err.message : err);
+    }
     if (existing) return existing;
 
     const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
-    if (!publicKey) throw new Error('PUSH_NOT_CONFIGURED');
+    if (!publicKey) throw codedError('PUSH_NOT_CONFIGURED');
 
-    return registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
-    });
+    try {
+        return await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey),
+        });
+    } catch (err) {
+        throw codedError('PUSH_SUBSCRIBE_FAILED', err instanceof Error ? err.message : err);
+    }
 }
 
 /**
@@ -174,7 +270,7 @@ export async function enableReminder(prefs: Pick<ReminderPrefs, 'time' | 'surah'
 
 /** Re-send the current subscription + prefs (time, surah) to the server. */
 export async function updateReminder(prefs: ReminderPrefs): Promise<void> {
-    const registration = await navigator.serviceWorker.ready;
+    const registration = await getRegistration();
     const subscription = await registration.pushManager.getSubscription();
     if (!subscription) throw new Error('NOT_SUBSCRIBED');
     await postToServer({
@@ -222,7 +318,7 @@ export async function disableReminder(): Promise<ReminderPrefs> {
 
 /** Send a real push through the server, to verify the full pipeline on-device. */
 export async function sendTestNotification(surah: ReminderSurah | null = null): Promise<void> {
-    const registration = await navigator.serviceWorker.ready;
+    const registration = await getRegistration();
     const subscription = await registration.pushManager.getSubscription();
     if (!subscription) throw new Error('NOT_SUBSCRIBED');
     await postToServer({ action: 'test', subscription: subscription.toJSON(), surah });

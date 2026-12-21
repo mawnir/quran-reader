@@ -258,7 +258,7 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
                                         </div>
 
                                         {permission === 'denied' && (
-                                            <p className="flex items-start gap-1.5 text-xs text-red-500 leading-relaxed">
+                                            <p className="flex items-start gap-1.5 text-xs text-red-500 leading-relaxed whitespace-pre-line">
                                                 <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
                                                 إذن الإشعارات مرفوض. فعّله لهذا الموقع من إعدادات المتصفح ثم أعد تحميل الصفحة.
                                             </p>
@@ -307,7 +307,7 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
                                         )}
 
                                         {error && (
-                                            <p className="flex items-start gap-1.5 text-xs text-red-500 leading-relaxed">
+                                            <p className="flex items-start gap-1.5 text-xs text-red-500 leading-relaxed whitespace-pre-line">
                                                 <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
                                                 {error}
                                             </p>

@@ -1,6 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import crypto from "node:crypto";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { buildReminderPayload, parseSurahInput } from "../lib/reminder-payload.mjs";
 
 const STORE_NAME = "push-subscriptions";
@@ -66,6 +66,11 @@ async function sendPush(subscription, payload) {
 
 export default async (req) => {
   const store = getStore(STORE_NAME);
+
+  // Health check: open this URL in a browser to confirm the function is deployed.
+  if (req.method === "GET") {
+    return json({ ok: true, service: "push-subscribe" });
+  }
 
   if (req.method === "DELETE") {
     let body;
