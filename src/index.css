@@ -56,6 +56,19 @@
     --accent: #059669;
   }
 
+  /* Mobile player gains a wrapped secondary-controls row (3 rows total). */
+  @media (max-width: 639px) {
+    :root {
+      --audio-player-height: 9rem;
+    }
+  }
+
+  @media (max-width: 639px) and (pointer: coarse) {
+    :root {
+      --audio-player-height: 10.25rem;
+    }
+  }
+
   .dark {
     --bg-base: #0f172a;
     --bg-surface: #1e293b;

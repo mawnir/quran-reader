@@ -1,4 +1,5 @@
 import audioData from '../data/rayan_moh_aud.json';
+import { getCachedSurahTimings, putCachedTimings, timingsUrl } from './offlineAudio';
 import { ActiveAudioPosition, SurahAudio, SurahTimings } from './types';
 
 // Full-surah recitation metadata (one MP3 per surah).
@@ -24,14 +25,28 @@ export const fetchSurahTimings = async (
     return timingsCache.get(surahNumber) ?? null;
   }
 
-  const padded = String(surahNumber).padStart(3, '0');
+  // Offline-downloaded timings live in offline storage and /timings/*.json
+  // is not runtime-cached by the service worker, so check the store first.
+  const cached = await getCachedSurahTimings<SurahTimings>(surahNumber);
+  if (cached) {
+    timingsCache.set(surahNumber, cached);
+    return cached;
+  }
+  if (signal?.aborted) return null;
+
   try {
-    const res = await fetch(`/timings/${padded}.json`, { signal });
+    const res = await fetch(timingsUrl(surahNumber), { signal });
     if (!res.ok) {
       if (res.status === 404) {
         timingsCache.set(surahNumber, null);
       }
       return null;
+    }
+    // Keep a copy for offline use even when the user never tapped download.
+    try {
+      await putCachedTimings(surahNumber, res.clone());
+    } catch {
+      // ignore storage failures
     }
     const data = (await res.json()) as SurahTimings;
     timingsCache.set(surahNumber, data);

@@ -6,6 +6,7 @@ import { ChapterInfo, Verse } from '../../utils/types';
 import hizbData from '../../data/hizb_data.json';
 import { useTheme } from '../../utils/useTheme';
 import { useAudioPlayer } from '../../context/AudioPlayerContext';
+import { useRegisterSettingsSurahActions } from '../../context/SettingsSheetContext';
 import { useAudioFollow } from '../../utils/useAudioFollow';
 import { findSurahBySlug, getSurahSlug } from '../../utils/quranUtils';
 import { isBookmarked, toggleBookmark } from '../../utils/bookmarks';
@@ -146,6 +147,17 @@ function SurahSlugRouteComponent() {
     setBookmarked(added);
   };
 
+  // Bookmark + reminder actions for this surah live in the settings sheet.
+  useRegisterSettingsSurahActions(
+    activeSurahInfo
+      ? {
+          reminderSurah: { slug: getSurahSlug(activeSurahInfo), arabicName: activeSurahInfo.arabicname },
+          isBookmarked: bookmarked,
+          onToggleBookmark: handleBookmarkToggle,
+        }
+      : null,
+  );
+
   const surahProgressPercent = useMemo(() => {
     if (!totalPages) return 0;
     return Math.round(((safePageIndex + 1) / totalPages) * 100);
@@ -220,13 +232,6 @@ function SurahSlugRouteComponent() {
         onGoHome={navigateToHome}
         theme={theme}
         onToggleTheme={toggleTheme}
-        isBookmarked={bookmarked}
-        onToggleBookmark={handleBookmarkToggle}
-        reminderSurah={
-          activeSurahInfo
-            ? { slug: getSurahSlug(activeSurahInfo), arabicName: activeSurahInfo.arabicname }
-            : null
-        }
       />
 
       <main className="max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8 w-full flex-1"

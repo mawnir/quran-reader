@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { fetchSurahInfo, fetchQuranText } from '../services/api';
 import { ChapterInfo, Verse } from '../utils/types';
 import { useTheme } from '../utils/useTheme';
@@ -14,6 +14,27 @@ import { useAudioPlayer } from '../context/AudioPlayerContext';
 export const Route = createFileRoute('/')({
   component: IndexRouteComponent,
 });
+
+// Scroll position of the surahs list, kept so returning from a surah
+// (home button or browser back) lands where the user left off.
+const SURAH_LIST_SCROLL_KEY = 'surah-list-scroll-position';
+
+function readSavedScrollPosition(): number {
+  try {
+    const saved = Number(sessionStorage.getItem(SURAH_LIST_SCROLL_KEY));
+    return Number.isFinite(saved) && saved > 0 ? saved : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveScrollPosition() {
+  try {
+    sessionStorage.setItem(SURAH_LIST_SCROLL_KEY, String(window.scrollY));
+  } catch {
+    // Storage unavailable (private mode etc.) — restoration is best-effort.
+  }
+}
 
 function IndexRouteComponent() {
   const navigate = useNavigate();
@@ -52,7 +73,33 @@ function IndexRouteComponent() {
     loadData();
   }, []);
 
+  // Capture the saved position once on mount: while the loading screen is
+  // shown the router may scroll to the top, and that must not overwrite it.
+  const savedScrollPositionRef = useRef<number | null>(null);
+  if (savedScrollPositionRef.current === null) {
+    savedScrollPositionRef.current = readSavedScrollPosition();
+  }
+
+  // Restore after the list has rendered (during loading the page is too
+  // short to scroll). The router is told not to scroll '/' to the top
+  // (see main.tsx), so this is the final scroll position on return.
+  useLayoutEffect(() => {
+    if (loading) return;
+    const y = savedScrollPositionRef.current ?? 0;
+    if (y > 0) window.scrollTo(0, y);
+  }, [loading]);
+
+  // Keep the saved position current while the list is on screen. Attached
+  // only after loading/restore, so the router's scroll-to-top while leaving
+  // a surah page can't clobber it with 0.
+  useEffect(() => {
+    if (loading) return;
+    window.addEventListener('scroll', saveScrollPosition, { passive: true });
+    return () => window.removeEventListener('scroll', saveScrollPosition);
+  }, [loading]);
+
   const navigateToSurah = (chapter: ChapterInfo) => {
+    saveScrollPosition();
     const slug = getSurahSlug(chapter);
     navigate({ to: '/$surah/$page', params: { surah: slug, page: '1' } });
   };

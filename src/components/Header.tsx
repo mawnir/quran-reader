@@ -1,8 +1,7 @@
 import React from 'react';
-import { ArrowRight, Bookmark, Settings } from 'lucide-react';
+import { ArrowRight, Settings } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useSettingsSheet } from '../context/SettingsSheetContext';
-import { SurahReminderButton } from './SurahReminderButton';
 
 interface HeaderProps {
   surahTitle?: string | null;
@@ -12,10 +11,9 @@ interface HeaderProps {
   bookmark?: boolean;
   showSettings?: boolean;
   progressPercent?: number | null;
-  isBookmarked?: boolean;
-  onToggleBookmark?: () => void;
-  /** When set, shows a bell button to set the daily reminder for this surah. */
-  reminderSurah?: { slug: string; arabicName: string } | null;
+  // Bookmark and daily-reminder actions for the current surah live in the
+  // settings sheet (registered via useRegisterSettingsSurahActions) so the
+  // surah header stays uncluttered on mobile.
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -26,9 +24,6 @@ export const Header: React.FC<HeaderProps> = ({
   bookmark,
   showSettings,
   progressPercent,
-  isBookmarked = false,
-  onToggleBookmark,
-  reminderSurah,
 }) => {
   const navigate = useNavigate();
   const handleSettings = () => navigate({ to: '/settings' });
@@ -69,24 +64,6 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <div className="flex items-center gap-2">
-          {reminderSurah && (
-            <SurahReminderButton slug={reminderSurah.slug} arabicName={reminderSurah.arabicName} />
-          )}
-
-          {onToggleBookmark && (
-            <button
-              onClick={onToggleBookmark}
-              aria-label={isBookmarked ? 'إزالة الإشارة المرجعية' : 'حفظ موضع القراءة'}
-              title={isBookmarked ? 'إزالة الإشارة المرجعية' : 'حفظ موضع القراءة'}
-              className={`w-10 h-10 flex items-center justify-center rounded-full border transition-all duration-150 flex-shrink-0 active:scale-95 ${isBookmarked
-                ? 'text-white bg-accent border-accent shadow-sm shadow-accent/30 hover:bg-accent/90'
-                : 'text-text-muted border-border-subtle hover:text-accent hover:border-accent/20 hover:bg-accent/10'
-                }`}
-            >
-              <Bookmark className="w-5 h-5" fill={isBookmarked ? 'currentColor' : 'none'} />
-            </button>
-          )}
-
           <IconButton onClick={open} label="الإعدادات" variant="accent">
             <Settings className="w-5 h-5" />
           </IconButton>

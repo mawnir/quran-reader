@@ -14,12 +14,14 @@ import {
     ArrowLeft,
     AlertCircle,
     Settings,
+    Bell,
 } from 'lucide-react';
 import { useTheme } from '../utils/useTheme';
 import { GROK_API_KEY_STORAGE } from '../services/groqService';
 import { ReminderSettings } from './ReminderSettings';
+import { SurahReminderButton } from './SurahReminderButton';
 export function SettingsSheet() {
-    const { isOpen, close } = useSettingsSheet();
+    const { isOpen, close, surahActions } = useSettingsSheet();
     const { theme, toggleTheme } = useTheme();
 
     const [apiKey, setApiKey] = useState('');
@@ -96,6 +98,60 @@ export function SettingsSheet() {
                             </div>
 
                             <div className="space-y-4">
+                                {/* Current surah actions (moved out of the surah header) */}
+                                {surahActions && (
+                                    <div className="bg-bg-surface border border-border-subtle rounded-2xl divide-y divide-border-subtle">
+                                        <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-8 h-8 rounded-xl bg-bg-hover flex items-center justify-center flex-shrink-0">
+                                                    <Bookmark
+                                                        className="w-4 h-4 text-accent"
+                                                        fill={surahActions.isBookmarked ? 'currentColor' : 'none'}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <p className="text-sm font-medium text-text-heading">حفظ موضع القراءة</p>
+                                                    <p className="text-xs text-text-muted mt-0.5">
+                                                        {surahActions.isBookmarked ? 'هذه الصفحة محفوظة في المفضلة' : 'أضف هذه الصفحة إلى المفضلة'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                aria-checked={surahActions.isBookmarked}
+                                                aria-label={surahActions.isBookmarked ? 'إزالة الإشارة المرجعية' : 'حفظ موضع القراءة'}
+                                                onClick={surahActions.onToggleBookmark}
+                                                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${surahActions.isBookmarked ? 'bg-accent' : 'bg-border-input'}`}
+                                            >
+                                                <span
+                                                    className={`flex h-5 w-5 items-center justify-center rounded-full bg-white shadow-md transition-transform duration-300 ${surahActions.isBookmarked ? '-translate-x-5' : 'translate-x-0'}`}
+                                                >
+                                                    <Bookmark className="w-3 h-3 text-accent" fill={surahActions.isBookmarked ? 'currentColor' : 'none'} />
+                                                </span>
+                                            </button>
+                                        </div>
+
+                                        <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-8 h-8 rounded-xl bg-bg-hover flex items-center justify-center flex-shrink-0">
+                                                    <Bell className="w-4 h-4 text-accent" />
+                                                </div>
+                                                <div>
+                                                    <p className="text-sm font-medium text-text-heading">
+                                                        التذكير بسورة {surahActions.reminderSurah.arabicName}
+                                                    </p>
+                                                    <p className="text-xs text-text-muted mt-0.5">إشعار يومي لقراءة هذه السورة</p>
+                                                </div>
+                                            </div>
+                                            <SurahReminderButton
+                                                slug={surahActions.reminderSurah.slug}
+                                                arabicName={surahActions.reminderSurah.arabicName}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
                                 {/* General: theme + bookmarks, flattened into one card */}
                                 <div className="bg-bg-surface border border-border-subtle rounded-2xl divide-y divide-border-subtle">
                                     <div className="flex items-center justify-between gap-3 px-4 py-3.5">
