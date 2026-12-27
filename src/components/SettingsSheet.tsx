@@ -1,7 +1,7 @@
 import { useSettingsSheet } from '../context/SettingsSheetContext';
 import { Link } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import {
     Moon,
     Sun,
@@ -23,6 +23,7 @@ import { SurahReminderButton } from './SurahReminderButton';
 export function SettingsSheet() {
     const { isOpen, close, surahActions } = useSettingsSheet();
     const { theme, toggleTheme } = useTheme();
+    const dragControls = useDragControls();
 
     const [apiKey, setApiKey] = useState('');
     const [savedKey, setSavedKey] = useState('');
@@ -72,20 +73,33 @@ export function SettingsSheet() {
                     />
                     <motion.div
                         dir="rtl"
-                        className="fixed bottom-0 inset-x-0 z-50 bg-bg-base rounded-t-3xl max-h-[85vh] overflow-y-auto"
+                        className="fixed bottom-0 inset-x-0 z-50 bg-bg-base rounded-t-3xl max-h-[85dvh] flex flex-col"
                         initial={{ y: '100%' }}
                         animate={{ y: 0 }}
                         exit={{ y: '100%' }}
                         transition={{ type: 'spring', damping: 32, stiffness: 300 }}
                         drag="y"
+                        dragListener={false}
+                        dragControls={dragControls}
                         dragConstraints={{ top: 0, bottom: 0 }}
                         dragElastic={0.15}
                         onDragEnd={(_, info) => {
                             if (info.offset.y > 100 || info.velocity.y > 500) close();
                         }}
                     >
-                        <div className="w-10 h-1.5 bg-border-subtle rounded-full mx-auto mt-3 mb-2" />
+                        {/* Drag-to-dismiss starts only from the handle: putting
+                            drag="y" on the scroll container itself makes Motion
+                            set touch-action: pan-x on it, which blocks touch
+                            scrolling of the content on mobile. */}
+                        <div
+                            className="shrink-0 touch-none cursor-grab active:cursor-grabbing flex justify-center pt-3 pb-2"
+                            onPointerDown={(e) => dragControls.start(e)}
+                            aria-hidden="true"
+                        >
+                            <div className="w-10 h-1.5 bg-border-subtle rounded-full" />
+                        </div>
 
+                        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [touch-action:pan-y]">
                         <main className="max-w-2xl mx-auto w-full px-3 sm:px-6 pt-6 sm:pt-10 pb-28 flex-1">
                             <div className="mb-8 flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-2xl bg-accent/10 border border-accent/20 flex items-center justify-center flex-shrink-0 text-accent">
@@ -278,6 +292,7 @@ export function SettingsSheet() {
                                 </div>
                             </div>
                         </main>
+                        </div>
                     </motion.div>
                 </>
             )}

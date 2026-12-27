@@ -40,8 +40,14 @@ export default async (req) => {
   const store = getStore(STORE_NAME);
 
   // Health check: open this URL in a browser to confirm the function is deployed.
+  // `vapidConfigured` mirrors send-reminders.mjs: without both keys set in the
+  // Netlify function environment, reminders are stored but never sent.
   if (req.method === "GET") {
-    return json({ ok: true, service: "push-subscribe" });
+    const vapidConfigured = Boolean(
+      (process.env.VAPID_PUBLIC_KEY || process.env.VITE_VAPID_PUBLIC_KEY) &&
+        process.env.VAPID_PRIVATE_KEY,
+    );
+    return json({ ok: true, service: "push-subscribe", vapidConfigured });
   }
 
   if (req.method === "DELETE") {

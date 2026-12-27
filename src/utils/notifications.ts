@@ -464,6 +464,14 @@ export function warmUpServiceWorker(): void {
     void getRegistration().catch(() => undefined);
 }
 
+function subscriptionKeyMatches(subscription: PushSubscription, publicKey: string): boolean {
+    const key = subscription.options?.applicationServerKey;
+    if (!key) return true; // Unknown key: keep the existing subscription.
+    const expected = urlBase64ToUint8Array(publicKey);
+    const actual = new Uint8Array(key);
+    return actual.length === expected.length && expected.every((byte, i) => byte === actual[i]);
+}
+
 async function getOrCreateSubscription(): Promise<PushSubscription> {
     const registration = await getRegistration();
 
@@ -478,9 +486,16 @@ async function getOrCreateSubscription(): Promise<PushSubscription> {
         if (err instanceof Error && err.message === 'SW_UNAVAILABLE') throw err;
         throw codedError('SW_UNAVAILABLE', err instanceof Error ? err.message : err);
     }
-    if (existing) return existing;
 
     const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
+    if (existing) {
+        // A subscription created under a previous VAPID public key can never
+        // receive sends signed with the current private key (the push service
+        // rejects them), so drop it and re-subscribe with the current key.
+        if (!publicKey || subscriptionKeyMatches(existing, publicKey)) return existing;
+        await existing.unsubscribe().catch(() => undefined);
+    }
+
     if (!publicKey) throw codedError('PUSH_NOT_CONFIGURED');
 
     try {
@@ -561,8 +576,10 @@ async function getExistingSubscription(
 /** Re-send the current subscription + full reminder list to the server. */
 export async function updateReminder(prefs: ReminderPrefs): Promise<ReminderPrefs> {
     const registration = await getRegistration();
-    const subscription = await getExistingSubscription(registration);
-    if (!subscription) throw new Error('NOT_SUBSCRIBED');
+    const hadSubscription = await getExistingSubscription(registration);
+    if (!hadSubscription) throw new Error('NOT_SUBSCRIBED');
+    // Re-subscribes if the existing subscription uses a stale VAPID key.
+    const subscription = await getOrCreateSubscription();
     const next = withDeviceTimeZone(prefs);
     await postToServer({
         subscription: subscription.toJSON(),
@@ -578,8 +595,11 @@ export async function updateReminder(prefs: ReminderPrefs): Promise<ReminderPref
  */
 export async function resyncReminders(): Promise<void> {
     const registration = await getRegistration();
-    const subscription = await getExistingSubscription(registration);
-    if (!subscription) return;
+    const existing = await getExistingSubscription(registration);
+    if (!existing) return;
+    // Re-subscribes if the existing subscription uses a stale VAPID key, so
+    // simply opening Settings heals a subscription the server cannot send to.
+    const subscription = await getOrCreateSubscription();
     const current = getReminderPrefs();
     if (current.reminders.length === 0) return;
     const next = withDeviceTimeZone(current);
