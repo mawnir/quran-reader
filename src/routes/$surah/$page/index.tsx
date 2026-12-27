@@ -13,9 +13,10 @@ import { Header } from '../../../components/Header';
 import { Pagination } from '../../../components/Pagination';
 import { SurahHeader } from '../../../components/SurahHeader';
 import { LoadingState, ErrorState } from '../../../components/States';
-import { X, Bookmark, ChevronRight, MoreVertical, Play } from 'lucide-react';
+import { X, Bookmark, Plus, Play, Loader2, AlertCircle } from 'lucide-react';
 import { isBookmarked, toggleBookmark } from '../../../utils/bookmarks';
-import { explainWord, translateEnglishToArabic } from '@/src/services/groqService';
+import { explainWord } from '@/src/services/groqService';
+import { fetchVerseWordMeanings, findWordMeaning, WordMeaning } from '@/src/services/quranpediaService';
 
 interface HizbEntry {
     hizb: number;
@@ -82,7 +83,7 @@ const initialTafsirState: TafsirState = {
 interface WordPopoverState {
     open: boolean;
     word: string | null;
-    translation: string | null;
+    meaning: string | null;
     loading: boolean;
     error: string | null;
     targetRect: { x: number; top: number; bottom: number } | null;
@@ -93,7 +94,7 @@ interface WordPopoverState {
 const initialWordPopoverState: WordPopoverState = {
     open: false,
     word: null,
-    translation: null,
+    meaning: null,
     loading: false,
     error: null,
     targetRect: null,
@@ -148,6 +149,7 @@ function SurahPageRouteComponent() {
     const mainBoxRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
     const verseWordsCache = useRef<Map<string, WordItem[]>>(new Map());
+    const verseMeaningsCache = useRef<Map<string, WordMeaning[]>>(new Map());
 
     const pageIndex = Math.max(0, parseInt(page || '1', 10) - 1);
 
@@ -366,6 +368,16 @@ function SurahPageRouteComponent() {
         return words;
     }, []);
 
+    const getVerseMeanings = useCallback(async (surahNum: number, verseNum: number): Promise<WordMeaning[]> => {
+        const key = `${surahNum}:${verseNum}`;
+        const cached = verseMeaningsCache.current.get(key);
+        if (cached) return cached;
+
+        const meanings = await fetchVerseWordMeanings(surahNum, verseNum);
+        verseMeaningsCache.current.set(key, meanings);
+        return meanings;
+    }, []);
+
     const fetchWordByWord = async (surahNum: number, verseNum: number) => {
         setTafsir((prev) => ({ ...prev, wordsLoading: true, wordsError: null }));
         try {
@@ -470,7 +482,7 @@ function SurahPageRouteComponent() {
 
         const mainWidth = mainBoxRect.width;
         const popoverHeight = popoverRect.height;
-        const buttonWidthWithGap = buttonRef.current ? buttonRef.current.offsetWidth + 2 : 26;
+        const buttonWidthWithGap = buttonRef.current ? buttonRef.current.offsetWidth + 8 : 44;
 
         // Horizontal (unchanged, this part was fine)
         const minLeft = padding + buttonWidthWithGap;
@@ -504,7 +516,7 @@ function SurahPageRouteComponent() {
         });
     }, [
         wordPopover.open,
-        wordPopover.translation,
+        wordPopover.meaning,
         wordPopover.loading,
         wordPopover.error,
         wordPopover.targetRect,
@@ -512,7 +524,8 @@ function SurahPageRouteComponent() {
 
     useEffect(() => {
         if (!wordPopover.open) return;
-        const handleScrollOrResize = () => {
+        const handleScrollOrResize = (e: Event) => {
+            if (e.type === 'scroll' && popoverRef.current?.contains(e.target as Node)) return;
             closeWordPopover();
         };
         window.addEventListener('scroll', handleScrollOrResize, { capture: true, passive: true });
@@ -530,6 +543,7 @@ function SurahPageRouteComponent() {
             surahNum: number,
             verseNum: number,
             word: string,
+            verseText: string,
         ) => {
             if (longPressFired.current) {
                 longPressFired.current = false;
@@ -541,7 +555,7 @@ function SurahPageRouteComponent() {
             setWordPopover({
                 open: true,
                 word,
-                translation: null,
+                meaning: null,
                 loading: true,
                 error: null,
                 targetRect: {
@@ -554,48 +568,26 @@ function SurahPageRouteComponent() {
             });
 
             try {
-                const words = await getVerseWords(surahNum, verseNum);
-                const match = words[wordIndex];
+                const entries = await getVerseMeanings(surahNum, verseNum);
+                const match = findWordMeaning(entries, word, wordIndex, verseText);
                 setWordPopover((prev) =>
                     prev.open
-                        ? { ...prev, loading: false, translation: match?.translation ?? 'No translation' }
+                        ? {
+                            ...prev,
+                            loading: false,
+                            meaning: match?.meaning ?? 'لا يوجد معنى متاح لهذه الكلمة',
+                        }
                         : prev
                 );
             } catch (err) {
                 console.error(err);
                 setWordPopover((prev) =>
-                    prev.open ? { ...prev, loading: false, error: 'Could not load translation.' } : prev
+                    prev.open ? { ...prev, loading: false, error: 'تعذر تحميل المعنى' } : prev
                 );
             }
         },
-        [getVerseWords]
+        [getVerseMeanings]
     );
-
-    const handlePopoverTranslateClick = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (!wordPopover.translation || wordPopover.loading) return;
-
-        setWordPopover((prev) => ({ ...prev, loading: true, error: null }));
-
-        try {
-            const arabicTranslation = await translateEnglishToArabic(
-                wordPopover.translation,
-                wordPopover.word || undefined
-            );
-            setWordPopover((prev) =>
-                prev.open
-                    ? { ...prev, loading: false, translation: arabicTranslation }
-                    : prev
-            );
-        } catch (err) {
-            console.error(err);
-            setWordPopover((prev) =>
-                prev.open
-                    ? { ...prev, loading: false, error: 'تعذر الترجمة' }
-                    : prev
-            );
-        }
-    };
 
     const switchTab = (tab: TafsirTab) => {
         setTafsir((prev) => ({ ...prev, activeTab: tab }));
@@ -679,7 +671,7 @@ function SurahPageRouteComponent() {
                                                                             ? 'quran-verse-active'
                                                                             : ''
                                                                 }`}
-                                                                onClick={(e) => handleWordClick(e, i, verse.chapter, verse.verse, w)}
+                                                                onClick={(e) => handleWordClick(e, i, verse.chapter, verse.verse, w, verse.text)}
                                                                 onContextMenu={(e) => handleWordContextMenu(e, w, verse.text)}
                                                                 onTouchStart={() => handleWordTouchStart(w, verse.text)}
                                                                 onTouchEnd={cancelLongPress}
@@ -722,7 +714,7 @@ function SurahPageRouteComponent() {
                 )}
             </main>
 
-            {/* Quick tap-to-translate popover */}
+            {/* Quick tap-for-meaning popover */}
             <AnimatePresence>
                 {wordPopover.open && (
                     <>
@@ -754,31 +746,53 @@ function SurahPageRouteComponent() {
                                                 openTafsir(wordPopover.surah, wordPopover.verse);
                                             }
                                         }}
-                                        aria-label="More options"
-                                        className="absolute right-[calc(100%+2px)] top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-8.5 rounded-lg bg-accent text-white shadow-lg shrink-0"
+                                        aria-label="معلومات الآية"
+                                        title="معلومات الآية"
+                                        className="absolute right-[calc(100%+8px)] top-1/2 -translate-y-1/2 flex items-center justify-center w-9 h-9 rounded-full bg-bg-surface text-text-base border border-border-subtle shadow-xl shadow-black/20 transition-all duration-150 hover:bg-bg-hover hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base shrink-0"
                                     >
-                                        <MoreVertical size={16} />
+                                        <Plus size={18} />
                                     </button>
 
                                     <div
                                         ref={mainBoxRef}
-                                        onClick={handlePopoverTranslateClick}
-                                        className="relative bg-accent text-white rounded-lg px-3 py-2 shadow-lg flex items-center gap-1.5 whitespace-nowrap cursor-pointer hover:bg-accent/90 transition-colors max-w-[calc(100vw-50px)]"
-                                        dir="ltr"
+                                        className="relative bg-bg-surface text-text-base rounded-2xl px-4 py-3 shadow-2xl shadow-black/20 border border-border-subtle flex items-start gap-2.5 max-w-[calc(100vw-64px)] sm:max-w-[340px]"
+                                        dir="rtl"
                                     >
-                                        {wordPopover.loading && <span className="text-sm">...</span>}
-                                        {wordPopover.error && <span className="text-sm">{wordPopover.error}</span>}
-                                        {!wordPopover.loading && !wordPopover.error && (
-                                            <>
-                                                <span className="text-sm font-medium truncate max-w-[200px] sm:max-w-[300px]">
-                                                    {wordPopover.translation}
-                                                </span>
-                                                <ChevronRight size={14} className="shrink-0" />
-                                            </>
+                                        {(wordPopover.loading || wordPopover.error) && (
+                                            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
+                                                {wordPopover.loading && (
+                                                    <Loader2 size={15} className="animate-spin" />
+                                                )}
+                                                {wordPopover.error && (
+                                                    <AlertCircle size={15} className="text-red-500" />
+                                                )}
+                                            </span>
                                         )}
+
+                                        <div className="min-w-0 flex-1">
+                                            {wordPopover.loading && (
+                                                <span className="text-sm text-text-muted">
+                                                    جارٍ تحميل المعنى...
+                                                </span>
+                                            )}
+                                            {wordPopover.error && (
+                                                <span className="text-sm text-text-base">
+                                                    {wordPopover.error}
+                                                </span>
+                                            )}
+                                            {!wordPopover.loading && !wordPopover.error && (
+                                                <p className="text-base sm:text-lg font-medium leading-loose text-text-heading text-right max-h-56 overflow-y-auto">
+                                                    {wordPopover.meaning}
+                                                </p>
+                                            )}
+                                        </div>
+
                                         <div
-                                            className={`absolute w-3 h-3 bg-accent rotate-45 -translate-x-1/2 ${popoverPos.isBelow ? '-top-1.5' : '-bottom-1.5'
-                                                }`}
+                                            className={`absolute w-3 h-3 bg-bg-surface rotate-45 -translate-x-1/2 border-border-subtle ${
+                                                popoverPos.isBelow
+                                                    ? '-top-1.5 border-t border-l'
+                                                    : '-bottom-1.5 border-b border-r'
+                                            }`}
                                             style={{
                                                 left: popoverPos.arrowLeft !== null
                                                     ? `${popoverPos.arrowLeft}px`
