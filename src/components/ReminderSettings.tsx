@@ -1,20 +1,25 @@
-import { useState, useEffect, useRef } from 'react';
-import { Bell, BellOff, AlertCircle, Check } from 'lucide-react';
-import { SURAHS, findSurahOptionBySlug } from '../data/surahs';
+import { useState, useEffect } from 'react';
+import { Bell, AlertCircle, Check, Plus, Pencil, Trash2 } from 'lucide-react';
+import { ReminderEditor, type ReminderDraft } from './ReminderEditor';
+import { formatReminderSchedule, formatReminderTarget } from '../utils/reminderFormat';
 import {
     getReminderPrefs,
-    saveReminderPrefs,
     isPushSupported,
     isPushConfigured,
     isSubscribed,
     enableReminder,
     disableReminder,
     updateReminder,
+    resyncReminders,
+    warmUpServiceWorker,
+    createReminderId,
     reminderErrorMessage,
+    REMINDER_CHANGED_EVENT,
+    type Reminder,
     type ReminderPrefs,
 } from '../utils/notifications';
 
-type BusyAction = 'enable' | 'disable' | null;
+type BusyAction = 'saving' | 'deleting' | null;
 
 export function ReminderSettings() {
     const [supported] = useState(isPushSupported);
@@ -27,10 +32,12 @@ export function ReminderSettings() {
     const [busy, setBusy] = useState<BusyAction>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
-    const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const pendingPrefs = useRef<ReminderPrefs | null>(null);
+    const [showEditor, setShowEditor] = useState(false);
+    const [editingId, setEditingId] = useState<string | null>(null);
 
     useEffect(() => {
+        // Start activating the service worker now so it is ready by save time.
+        warmUpServiceWorker();
         let cancelled = false;
         (async () => {
             const isSub = await isSubscribed();
@@ -38,41 +45,54 @@ export function ReminderSettings() {
             setSubscribed(isSub);
             setPermission(supported ? Notification.permission : 'default');
             // Self-heal: if a subscription exists, re-register its endpoint
-            // (covers push-service endpoint rotation) with current prefs.
-            if (isSub && getReminderPrefs().enabled) {
-                updateReminder(getReminderPrefs()).catch(() => undefined);
+            // (covers push-service endpoint rotation) with the current reminders.
+            const stored = getReminderPrefs();
+            if (isSub && stored.reminders.length > 0) {
+                resyncReminders().catch(() => undefined);
             }
         })();
         return () => {
             cancelled = true;
-            if (syncTimer.current) clearTimeout(syncTimer.current);
         };
     }, [supported]);
 
-    const enabled = prefs.enabled && subscribed;
+    useEffect(() => {
+        const onChanged = () => setPrefs(getReminderPrefs());
+        window.addEventListener(REMINDER_CHANGED_EVENT, onChanged);
+        return () => window.removeEventListener(REMINDER_CHANGED_EVENT, onChanged);
+    }, []);
 
-    const scheduleSync = (next: ReminderPrefs) => {
-        if (!next.enabled || !subscribed) return;
-        pendingPrefs.current = next;
-        if (syncTimer.current) clearTimeout(syncTimer.current);
-        syncTimer.current = setTimeout(() => {
-            const toSync = pendingPrefs.current;
-            if (toSync) {
-                updateReminder(toSync).catch((err) => setError(reminderErrorMessage(err)));
-            }
-        }, 400);
-    };
-
-    const handleEnable = async () => {
-        setBusy('enable');
+    const handleSave = async (draft: ReminderDraft) => {
+        setBusy('saving');
         setError(null);
         setNotice(null);
         try {
-            const next = await enableReminder({ time: prefs.time, surah: prefs.surah });
-            setPrefs(next);
-            setSubscribed(true);
-            setPermission(Notification.permission);
-            setNotice('تم تفعيل التذكير اليومي.');
+            const current = getReminderPrefs();
+            const reminder: Reminder = {
+                id: editingId ?? createReminderId(),
+                time: draft.time,
+                surah: draft.surah,
+                repeat: draft.repeat,
+                days: draft.repeat === 'weekly' ? draft.days : [],
+                date: draft.repeat === 'once' ? draft.date : null,
+            };
+            const nextReminders = editingId
+                ? current.reminders.map((item) => (item.id === editingId ? reminder : item))
+                : [...current.reminders, reminder];
+            const nextPrefs: ReminderPrefs = { ...current, reminders: nextReminders };
+
+            let saved: ReminderPrefs;
+            if (subscribed) {
+                saved = await updateReminder(nextPrefs);
+            } else {
+                saved = await enableReminder(nextPrefs);
+                setSubscribed(true);
+                setPermission(Notification.permission);
+            }
+            setPrefs(saved);
+            setShowEditor(false);
+            setEditingId(null);
+            setNotice(editingId ? 'تم حفظ التعديل.' : 'تم إضافة التذكير.');
         } catch (err) {
             setError(reminderErrorMessage(err));
             setPermission(supported ? Notification.permission : 'default');
@@ -81,15 +101,28 @@ export function ReminderSettings() {
         }
     };
 
-    const handleDisable = async () => {
-        setBusy('disable');
+    const handleDelete = async (id: string) => {
+        setBusy('deleting');
         setError(null);
         setNotice(null);
         try {
-            const next = await disableReminder();
-            setPrefs(next);
-            setSubscribed(false);
-            setNotice('تم إيقاف التذكير.');
+            const current = getReminderPrefs();
+            const remaining = current.reminders.filter((item) => item.id !== id);
+
+            let saved: ReminderPrefs;
+            if (remaining.length === 0) {
+                saved = await disableReminder();
+                setSubscribed(false);
+                setNotice('تم حذف آخر تذكير وإيقاف الإشعارات.');
+            } else {
+                saved = await updateReminder({ ...current, reminders: remaining });
+                setNotice('تم حذف التذكير.');
+            }
+            setPrefs(saved);
+            if (editingId === id) {
+                setEditingId(null);
+                setShowEditor(false);
+            }
         } catch (err) {
             setError(reminderErrorMessage(err));
         } finally {
@@ -97,25 +130,28 @@ export function ReminderSettings() {
         }
     };
 
-    const handleTimeChange = (time: string) => {
-        const next: ReminderPrefs = { ...prefs, time };
-        setPrefs(next);
-        saveReminderPrefs(next);
+    const startAdd = () => {
+        setEditingId(null);
+        setShowEditor(true);
+        setError(null);
         setNotice(null);
-        if (/^\d{2}:\d{2}$/.test(time)) scheduleSync(next);
     };
 
-    const handleSurahChange = (slug: string) => {
-        const option = findSurahOptionBySlug(slug);
-        const surah = option ? { slug: option.slug, arabicName: option.name } : null;
-        const next: ReminderPrefs = { ...prefs, surah };
-        setPrefs(next);
-        saveReminderPrefs(next);
+    const startEdit = (reminder: Reminder) => {
+        setEditingId(reminder.id);
+        setShowEditor(true);
+        setError(null);
         setNotice(null);
-        scheduleSync(next);
     };
 
-    const selectedSlug = prefs.surah?.slug ?? '';
+    const cancelEdit = () => {
+        setShowEditor(false);
+        setEditingId(null);
+    };
+
+    const editingReminder = editingId
+        ? prefs.reminders.find((item) => item.id === editingId) ?? null
+        : null;
 
     return (
         <div className="bg-bg-surface border border-border-subtle rounded-2xl px-4 py-4 space-y-4">
@@ -124,16 +160,16 @@ export function ReminderSettings() {
                     <Bell className="w-4 h-4 text-accent" />
                 </div>
                 <div>
-                    <p className="text-sm font-medium text-text-heading">التذكير اليومي</p>
+                    <p className="text-sm font-medium text-text-heading">تذكيرات القراءة</p>
                     <p className="text-xs text-text-muted mt-0.5">
-                        إشعار لقراءة القرآن في وقت محدد، حتى لو كان التطبيق مغلقاً
+                        أضف أكثر من تذكير: يومي، أسبوعي، أو بتاريخ محدد، حتى لو كان التطبيق مغلقاً
                     </p>
                 </div>
             </div>
 
             {!supported ? (
                 <p className="text-xs text-text-muted leading-relaxed">
-                    الإشعارات غير مدعومة في هذا المتصفح. جرّب تثبيت التطبيق وفتحه بـ Chrome على Android.
+                    الإشعارات تتطلب اتصالاً آمناً (HTTPS) ومتصفحاً مدعوماً. جرّب تثبيت التطبيق وفتحه بـ Chrome على Android، أو افتحه عبر HTTPS.
                 </p>
             ) : !configured ? (
                 <p className="text-xs text-text-muted leading-relaxed">
@@ -141,45 +177,57 @@ export function ReminderSettings() {
                 </p>
             ) : (
                 <>
-                    <div className="space-y-2">
-                        <label htmlFor="reminder-surah" className="text-xs font-medium text-text-muted block">
-                            السورة
-                        </label>
-                        <select
-                            id="reminder-surah"
-                            value={selectedSlug}
-                            disabled={busy !== null}
-                            onChange={(e) => handleSurahChange(e.target.value)}
-                            className="w-full px-3 py-2.5 rounded-xl text-sm bg-bg-base border border-border-input text-text-heading outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition-all duration-200 disabled:opacity-50"
-                        >
-                            <option value="">بدون سورة محددة (تذكير عام)</option>
-                            {SURAHS.map((s) => (
-                                <option key={s.slug} value={s.slug}>
-                                    {s.number}. {s.name}
-                                </option>
+                    {prefs.reminders.length > 0 ? (
+                        <div className="space-y-2">
+                            {prefs.reminders.map((reminder) => (
+                                <div
+                                    key={reminder.id}
+                                    className="flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-base px-3 py-2.5"
+                                >
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <span
+                                                dir="ltr"
+                                                className="text-sm font-semibold text-text-heading tabular-nums"
+                                            >
+                                                {reminder.time}
+                                            </span>
+                                            <span className="text-xs px-2 py-0.5 rounded-full bg-bg-hover text-text-muted">
+                                                {formatReminderSchedule(reminder)}
+                                            </span>
+                                        </div>
+                                        <p className="text-xs text-text-muted mt-1 truncate">
+                                            {formatReminderTarget(reminder.surah)}
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => startEdit(reminder)}
+                                        disabled={busy !== null}
+                                        aria-label="تعديل التذكير"
+                                        title="تعديل التذكير"
+                                        className="w-8 h-8 flex items-center justify-center rounded-lg text-text-muted hover:text-accent hover:bg-accent/10 transition-colors disabled:opacity-50 flex-shrink-0"
+                                    >
+                                        <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDelete(reminder.id)}
+                                        disabled={busy !== null}
+                                        aria-label="حذف التذكير"
+                                        title="حذف التذكير"
+                                        className="w-8 h-8 flex items-center justify-center rounded-lg text-red-500/80 hover:text-red-500 hover:bg-red-500/10 transition-colors disabled:opacity-50 flex-shrink-0"
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
                             ))}
-                        </select>
-                        {prefs.surah && (
-                            <p className="text-xs text-text-muted">
-                                نص الإشعار: «حان وقت قراءة سورة {prefs.surah.arabicName}» ويفتح السورة عند النقر.
-                            </p>
-                        )}
-                    </div>
-
-                    <div className="space-y-2">
-                        <label htmlFor="reminder-time" className="text-xs font-medium text-text-muted block">
-                            وقت التذكير
-                        </label>
-                        <input
-                            id="reminder-time"
-                            type="time"
-                            dir="ltr"
-                            value={prefs.time}
-                            disabled={busy !== null}
-                            onChange={(e) => handleTimeChange(e.target.value)}
-                            className="w-full px-3 py-2.5 rounded-xl text-sm bg-bg-base border border-border-input text-text-heading outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition-all duration-200 disabled:opacity-50"
-                        />
-                    </div>
+                        </div>
+                    ) : (
+                        <p className="text-xs text-text-muted leading-relaxed">
+                            لا توجد تذكيرات بعد. أضف تذكيراً يومياً أو أسبوعياً أو بتاريخ محدد.
+                        </p>
+                    )}
 
                     {permission === 'denied' && (
                         <p className="flex items-start gap-1.5 text-xs text-red-500 leading-relaxed whitespace-pre-line">
@@ -188,23 +236,37 @@ export function ReminderSettings() {
                         </p>
                     )}
 
-                    {enabled ? (
-                        <button
-                            onClick={handleDisable}
-                            disabled={busy !== null}
-                            className="w-full py-2.5 rounded-xl text-sm font-medium transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95 bg-red-500/10 text-red-600 hover:bg-red-500/20 disabled:opacity-50"
-                        >
-                            <BellOff className="w-4 h-4" />
-                            {busy === 'disable' ? 'جارٍ الإيقاف…' : 'إيقاف التذكير'}
-                        </button>
+                    {showEditor ? (
+                        <div className="rounded-xl border border-border-subtle bg-bg-base p-3">
+                            <ReminderEditor
+                                key={editingId ?? 'new'}
+                                initial={
+                                    editingReminder
+                                        ? {
+                                              time: editingReminder.time,
+                                              surah: editingReminder.surah,
+                                              repeat: editingReminder.repeat,
+                                              days: editingReminder.days,
+                                              date: editingReminder.date,
+                                          }
+                                        : undefined
+                                }
+                                showSurahSelect
+                                submitLabel={editingReminder ? 'حفظ التعديلات' : 'إضافة التذكير'}
+                                busy={busy === 'saving'}
+                                onCancel={cancelEdit}
+                                onSubmit={handleSave}
+                            />
+                        </div>
                     ) : (
                         <button
-                            onClick={handleEnable}
+                            type="button"
+                            onClick={startAdd}
                             disabled={busy !== null}
                             className="w-full py-2.5 rounded-xl text-sm font-medium transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95 bg-accent text-white hover:bg-accent/90 disabled:opacity-50"
                         >
-                            <Bell className="w-4 h-4" />
-                            {busy === 'enable' ? 'جارٍ التفعيل…' : 'تفعيل التذكير اليومي'}
+                            <Plus className="w-4 h-4" />
+                            إضافة تذكير
                         </button>
                     )}
 
@@ -222,7 +284,7 @@ export function ReminderSettings() {
                     )}
 
                     <p className="text-xs text-text-muted leading-relaxed">
-                        يُرسَل الإشعار يومياً في الوقت والتوقيت المحلي المحددين أعلاه. يُخزَّن وقت التذكير والسورة واشتراك الإشعار على الخادم لإرساله عند حلول الوقت.
+                        يُرسَل كل تذكير في الوقت المحلي المحدد له، سواء كان يومياً أو أسبوعياً أو بتاريخ محدد. تُخزَّن التذكيرات واشتراك الإشعارات على الخادم لإرسالها عند حلول وقتها.
                     </p>
                 </>
             )}

@@ -141,7 +141,7 @@ export function SettingsSheet() {
                                                     <p className="text-sm font-medium text-text-heading">
                                                         التذكير بسورة {surahActions.reminderSurah.arabicName}
                                                     </p>
-                                                    <p className="text-xs text-text-muted mt-0.5">إشعار يومي لقراءة هذه السورة</p>
+                                                    <p className="text-xs text-text-muted mt-0.5">تذكيرات لقراءة هذه السورة</p>
                                                 </div>
                                             </div>
                                             <SurahReminderButton
@@ -189,7 +189,7 @@ export function SettingsSheet() {
                                     </Link>
                                 </div>
 
-                                {/* Daily reminder (Web Push) */}
+                                {/* Reading reminders (Web Push) */}
                                 <ReminderSettings />
 
                                 {/* API Key */}

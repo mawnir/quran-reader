@@ -124,7 +124,7 @@ function SettingsRouteComponent() {
                         </Link>
                     </div>
 
-                    {/* Daily reminder (Web Push) */}
+                    {/* Reading reminders (Web Push) */}
                     <ReminderSettings />
 
                     {/* API Key */}

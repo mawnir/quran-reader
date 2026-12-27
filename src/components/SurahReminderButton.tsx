@@ -1,18 +1,22 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, BellOff, AlertCircle, Check, X } from 'lucide-react';
+import { Bell, AlertCircle, Check, X, Trash2 } from 'lucide-react';
+import { ReminderEditor, type ReminderDraft } from './ReminderEditor';
+import { formatReminderSchedule } from '../utils/reminderFormat';
 import {
     getReminderPrefs,
-    saveReminderPrefs,
     isPushSupported,
     isPushConfigured,
     isSubscribed,
     enableReminder,
     disableReminder,
     updateReminder,
+    warmUpServiceWorker,
+    createReminderId,
     reminderErrorMessage,
     REMINDER_CHANGED_EVENT,
+    type Reminder,
     type ReminderPrefs,
 } from '../utils/notifications';
 
@@ -21,7 +25,7 @@ interface SurahReminderButtonProps {
     arabicName: string;
 }
 
-type BusyAction = 'enable' | 'disable' | null;
+type BusyAction = 'saving' | 'deleting' | null;
 
 export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonProps) {
     const [open, setOpen] = useState(false);
@@ -35,11 +39,9 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
     const [busy, setBusy] = useState<BusyAction>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
-    const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const pendingPrefs = useRef<ReminderPrefs | null>(null);
 
-    const active =
-        prefs.enabled && subscribed && prefs.surah?.slug === slug;
+    const surahReminders = prefs.reminders.filter((reminder) => reminder.surah?.slug === slug);
+    const active = subscribed && surahReminders.length > 0;
 
     const refresh = useCallback(async () => {
         setPrefs(getReminderPrefs());
@@ -49,6 +51,7 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
     }, [supported]);
 
     useEffect(() => {
+        warmUpServiceWorker();
         refresh();
         const onChanged = () => setPrefs(getReminderPrefs());
         window.addEventListener(REMINDER_CHANGED_EVENT, onChanged);
@@ -56,7 +59,6 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
         return () => {
             window.removeEventListener(REMINDER_CHANGED_EVENT, onChanged);
             window.removeEventListener('focus', onChanged);
-            if (syncTimer.current) clearTimeout(syncTimer.current);
         };
     }, [refresh]);
 
@@ -81,6 +83,7 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
         setError(null);
         setNotice(null);
         setOpen(true);
+        warmUpServiceWorker();
         refresh();
     };
 
@@ -90,45 +93,35 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
         setNotice(null);
     };
 
-    const scheduleSync = (next: ReminderPrefs) => {
-        if (!next.enabled || !subscribed) return;
-        pendingPrefs.current = next;
-        if (syncTimer.current) clearTimeout(syncTimer.current);
-        syncTimer.current = setTimeout(() => {
-            const toSync = pendingPrefs.current;
-            if (toSync) {
-                updateReminder(toSync).catch((err) => setError(reminderErrorMessage(err)));
-            }
-        }, 400);
-    };
-
-    const handleTimeChange = (time: string) => {
-        const next: ReminderPrefs = { ...prefs, time };
-        setPrefs(next);
-        saveReminderPrefs(next);
-        setNotice(null);
-        if (/^\d{2}:\d{2}$/.test(time)) scheduleSync(next);
-    };
-
-    const handleEnable = async () => {
-        setBusy('enable');
+    const handleAdd = async (draft: ReminderDraft) => {
+        setBusy('saving');
         setError(null);
         setNotice(null);
-        const surah = { slug, arabicName };
         try {
-            if (prefs.enabled && subscribed) {
-                // Already subscribed (possibly for another surah): just switch surah/time.
-                const next: ReminderPrefs = { ...prefs, enabled: true, surah };
-                await updateReminder(next);
-                setPrefs(next);
-                setNotice(`تم تفعيل التذكير اليومي بسورة ${arabicName}.`);
+            const current = getReminderPrefs();
+            const reminder: Reminder = {
+                id: createReminderId(),
+                time: draft.time,
+                surah: { slug, arabicName },
+                repeat: draft.repeat,
+                days: draft.repeat === 'weekly' ? draft.days : [],
+                date: draft.repeat === 'once' ? draft.date : null,
+            };
+            const nextPrefs: ReminderPrefs = {
+                ...current,
+                reminders: [...current.reminders, reminder],
+            };
+
+            let saved: ReminderPrefs;
+            if (subscribed) {
+                saved = await updateReminder(nextPrefs);
             } else {
-                const next = await enableReminder({ time: prefs.time, surah });
-                setPrefs(next);
+                saved = await enableReminder(nextPrefs);
                 setSubscribed(true);
                 setPermission(Notification.permission);
-                setNotice(`تم تفعيل التذكير اليومي بسورة ${arabicName}.`);
             }
+            setPrefs(saved);
+            setNotice(`تم إضافة تذكير لسورة ${arabicName}.`);
         } catch (err) {
             setError(reminderErrorMessage(err));
             setPermission(supported ? Notification.permission : 'default');
@@ -137,15 +130,24 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
         }
     };
 
-    const handleDisable = async () => {
-        setBusy('disable');
+    const handleDelete = async (id: string) => {
+        setBusy('deleting');
         setError(null);
         setNotice(null);
         try {
-            const next = await disableReminder();
-            setPrefs(next);
-            setSubscribed(false);
-            setNotice('تم إيقاف التذكير.');
+            const current = getReminderPrefs();
+            const remaining = current.reminders.filter((reminder) => reminder.id !== id);
+
+            let saved: ReminderPrefs;
+            if (remaining.length === 0) {
+                saved = await disableReminder();
+                setSubscribed(false);
+                setNotice('تم إيقاف التذكير.');
+            } else {
+                saved = await updateReminder({ ...current, reminders: remaining });
+                setNotice('تم حذف التذكير.');
+            }
+            setPrefs(saved);
         } catch (err) {
             setError(reminderErrorMessage(err));
         } finally {
@@ -154,7 +156,7 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
     };
 
     const triggerLabel = active
-        ? `التذكير اليومي مفعّل لسورة ${arabicName}`
+        ? `تذكير مفعّل لسورة ${arabicName}`
         : `تذكير بقراءة سورة ${arabicName}`;
 
     return (
@@ -187,7 +189,7 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
                                 role="dialog"
                                 aria-modal="true"
                                 aria-label={`تذكير بقراءة سورة ${arabicName}`}
-                                className="fixed inset-x-4 top-24 sm:top-32 z-[70] mx-auto max-w-sm bg-bg-base border border-border-subtle rounded-3xl shadow-xl p-5 space-y-4"
+                                className="fixed inset-x-4 top-24 sm:top-32 z-[70] mx-auto max-w-sm max-h-[calc(100dvh-8rem)] overflow-y-auto bg-bg-base border border-border-subtle rounded-3xl shadow-xl p-5 space-y-4"
                                 initial={{ opacity: 0, y: -8, scale: 0.98 }}
                                 animate={{ opacity: 1, y: 0, scale: 1 }}
                                 exit={{ opacity: 0, y: -8, scale: 0.98 }}
@@ -203,7 +205,7 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
                                                 تذكير بقراءة سورة {arabicName}
                                             </p>
                                             <p className="text-xs text-text-muted mt-0.5">
-                                                إشعار يومي في وقت محدد، حتى لو كان التطبيق مغلقاً
+                                                أضف تذكيراً يومياً أو أسبوعياً أو بتاريخ محدد
                                             </p>
                                         </div>
                                     </div>
@@ -219,7 +221,7 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
 
                                 {!supported ? (
                                     <p className="text-xs text-text-muted leading-relaxed">
-                                        الإشعارات غير مدعومة في هذا المتصفح. جرّب تثبيت التطبيق وفتحه بـ Chrome على Android.
+                                        الإشعارات تتطلب اتصالاً آمناً (HTTPS) ومتصفحاً مدعوماً. جرّب تثبيت التطبيق وفتحه بـ Chrome على Android، أو افتحه عبر HTTPS.
                                     </p>
                                 ) : !configured ? (
                                     <p className="text-xs text-text-muted leading-relaxed">
@@ -227,20 +229,42 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
                                     </p>
                                 ) : (
                                     <>
-                                        <div className="space-y-2">
-                                            <label htmlFor="surah-reminder-time" className="text-xs font-medium text-text-muted block">
-                                                وقت التذكير
-                                            </label>
-                                            <input
-                                                id="surah-reminder-time"
-                                                type="time"
-                                                dir="ltr"
-                                                value={prefs.time}
-                                                disabled={busy !== null}
-                                                onChange={(e) => handleTimeChange(e.target.value)}
-                                                className="w-full px-3 py-2.5 rounded-xl text-sm bg-bg-surface border border-border-input text-text-heading outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition-all duration-200 disabled:opacity-50"
-                                            />
-                                        </div>
+                                        {surahReminders.length > 0 && (
+                                            <div className="space-y-2">
+                                                <p className="text-xs font-medium text-text-muted">
+                                                    تذكيراتك لهذه السورة
+                                                </p>
+                                                {surahReminders.map((reminder) => (
+                                                    <div
+                                                        key={reminder.id}
+                                                        className="flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-surface px-3 py-2.5"
+                                                    >
+                                                        <div className="flex-1 min-w-0">
+                                                            <span
+                                                                dir="ltr"
+                                                                className="text-sm font-semibold text-text-heading tabular-nums"
+                                                            >
+                                                                {reminder.time}
+                                                            </span>
+                                                            <p className="text-xs text-text-muted mt-0.5 truncate">
+                                                                {formatReminderSchedule(reminder)}
+                                                            </p>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDelete(reminder.id)}
+                                                            disabled={busy !== null}
+                                                            aria-label="حذف التذكير"
+                                                            title="حذف التذكير"
+                                                            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-500/90 hover:text-red-500 hover:bg-red-500/10 transition-colors disabled:opacity-50 flex-shrink-0"
+                                                        >
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                            حذف
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
 
                                         {permission === 'denied' && (
                                             <p className="flex items-start gap-1.5 text-xs text-red-500 leading-relaxed whitespace-pre-line">
@@ -249,35 +273,19 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
                                             </p>
                                         )}
 
-                                        {active ? (
-                                            <button
-                                                onClick={handleDisable}
-                                                disabled={busy !== null}
-                                                className="w-full py-2.5 rounded-xl text-sm font-medium transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95 bg-red-500/10 text-red-600 hover:bg-red-500/20 disabled:opacity-50"
-                                            >
-                                                <BellOff className="w-4 h-4" />
-                                                {busy === 'disable' ? 'جارٍ الإيقاف…' : 'إيقاف التذكير'}
-                                            </button>
-                                        ) : (
-                                            <button
-                                                onClick={handleEnable}
-                                                disabled={busy !== null}
-                                                className="w-full py-2.5 rounded-xl text-sm font-medium transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95 bg-accent text-white hover:bg-accent/90 disabled:opacity-50"
-                                            >
-                                                <Bell className="w-4 h-4" />
-                                                {busy === 'enable'
-                                                    ? 'جارٍ التفعيل…'
-                                                    : prefs.enabled && subscribed
-                                                        ? `تفعيل التذكير لسورة ${arabicName}`
-                                                        : 'تفعيل التذكير اليومي'}
-                                            </button>
-                                        )}
-
-                                        {prefs.enabled && subscribed && !active && prefs.surah && (
-                                            <p className="text-xs text-text-muted leading-relaxed">
-                                                التذكير الحالي مخصّص لسورة {prefs.surah.arabicName}. التفعيل هنا سيستبدله بسورة {arabicName}.
-                                            </p>
-                                        )}
+                                        <div className="rounded-xl border border-border-subtle bg-bg-surface p-3">
+                                            <ReminderEditor
+                                                key={`${slug}-${surahReminders.length}`}
+                                                initial={{ surah: { slug, arabicName } }}
+                                                submitLabel={
+                                                    surahReminders.length > 0
+                                                        ? 'إضافة تذكير آخر'
+                                                        : `تفعيل التذكير لسورة ${arabicName}`
+                                                }
+                                                busy={busy === 'saving'}
+                                                onSubmit={handleAdd}
+                                            />
+                                        </div>
 
                                         {error && (
                                             <p className="flex items-start gap-1.5 text-xs text-red-500 leading-relaxed whitespace-pre-line">
@@ -293,7 +301,7 @@ export function SurahReminderButton({ slug, arabicName }: SurahReminderButtonPro
                                         )}
 
                                         <p className="text-xs text-text-muted leading-relaxed">
-                                            يُرسَل الإشعار يومياً في الوقت والتوقيت المحلي المحددين أعلاه، وعند النقر عليه يفتح سورة {arabicName}.
+                                            تُرسَل الإشعارات في الوقت المحلي المحدد، وعند النقر عليها تُفتح سورة {arabicName}. التذكيرات الأخرى تبقى محفوظة.
                                         </p>
                                     </>
                                 )}

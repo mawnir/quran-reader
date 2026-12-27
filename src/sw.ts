@@ -11,6 +11,11 @@ self.skipWaiting();
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: string } | undefined)?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();

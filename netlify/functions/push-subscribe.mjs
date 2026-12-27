@@ -1,6 +1,10 @@
 import { getStore } from "@netlify/blobs";
 import crypto from "node:crypto";
-import { parseSurahInput } from "../lib/reminder-payload.mjs";
+import {
+  MAX_REMINDERS,
+  normalizeStoredReminders,
+  parseReminderInput,
+} from "../lib/reminder-payload.mjs";
 
 const STORE_NAME = "push-subscriptions";
 
@@ -26,20 +30,6 @@ function isValidSubscription(sub) {
       typeof sub.keys.auth === "string" &&
       sub.keys.auth.length > 0,
   );
-}
-
-function isValidTime(time) {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(time || "");
-}
-
-function isValidTimeZone(timeZone) {
-  if (!timeZone || typeof timeZone !== "string") return false;
-  try {
-    Intl.DateTimeFormat(undefined, { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 export const config = {
@@ -79,30 +69,66 @@ export default async (req) => {
     return json({ error: "INVALID_JSON" }, 400);
   }
 
-  const surahParsed = parseSurahInput(body?.surah);
-
-  // Subscribe / update reminder time + surah for an endpoint.
   if (!isValidSubscription(body?.subscription)) {
     return json({ error: "INVALID_SUBSCRIPTION" }, 400);
   }
-  if (!isValidTime(body.time)) {
-    return json({ error: "INVALID_TIME" }, 400);
+
+  // Accept the current { reminders: [...] } shape and the legacy single
+  // daily reminder shape { time, timeZone, surah } for older clients.
+  let rawReminders;
+  if (Array.isArray(body?.reminders)) {
+    rawReminders = body.reminders;
+  } else if (typeof body?.time === "string") {
+    rawReminders = [
+      {
+        id: "legacy-reminder",
+        time: body.time,
+        timeZone: body.timeZone,
+        surah: body.surah ?? null,
+        repeat: "daily",
+        days: [],
+        date: null,
+      },
+    ];
+  } else {
+    return json({ error: "INVALID_REMINDERS" }, 400);
   }
-  if (!isValidTimeZone(body.timeZone)) {
-    return json({ error: "INVALID_TIMEZONE" }, 400);
+
+  if (rawReminders.length > MAX_REMINDERS) {
+    return json({ error: "TOO_MANY_REMINDERS" }, 400);
   }
-  if (!surahParsed.ok) {
-    return json({ error: "INVALID_SURAH" }, 400);
+
+  const parsedReminders = [];
+  const seenIds = new Set();
+  for (const raw of rawReminders) {
+    const parsed = parseReminderInput(raw);
+    if (!parsed.ok) {
+      return json({ error: parsed.error }, 400);
+    }
+    if (seenIds.has(parsed.reminder.id)) {
+      return json({ error: "INVALID_REMINDERS" }, 400);
+    }
+    seenIds.add(parsed.reminder.id);
+    parsedReminders.push(parsed.reminder);
   }
 
   const key = endpointKey(body.subscription.endpoint);
   const existing = await store.get(key, { type: "json" }).catch(() => null);
+  const previousById = new Map(
+    normalizeStoredReminders(existing).map((reminder) => [
+      reminder.id,
+      reminder.lastSentDate ?? null,
+    ]),
+  );
+
+  const reminders = parsedReminders.map((reminder) => ({
+    ...reminder,
+    lastSentDate: previousById.get(reminder.id) ?? null,
+  }));
+
   await store.setJSON(key, {
     subscription: body.subscription,
-    time: body.time,
-    timeZone: body.timeZone,
-    surah: surahParsed.surah,
-    lastSentDate: existing?.lastSentDate ?? null,
+    reminders,
     updatedAt: new Date().toISOString(),
   });
   return json({ ok: true });

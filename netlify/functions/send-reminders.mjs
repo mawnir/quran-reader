@@ -1,6 +1,9 @@
 import { getStore } from "@netlify/blobs";
 import * as webpush from "web-push";
-import { buildReminderPayload } from "../lib/reminder-payload.mjs";
+import {
+  buildReminderPayload,
+  normalizeStoredReminders,
+} from "../lib/reminder-payload.mjs";
 
 const STORE_NAME = "push-subscriptions";
 // Send when the reminder time has passed within this window (in the user's
@@ -29,28 +32,48 @@ function localParts(date, timeZone) {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
+    weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
   }).formatToParts(date);
   const get = (type) => parts.find((p) => p.type === type)?.value;
+  const year = get("year");
+  const month = get("month");
+  const day = get("day");
+  const weekday = new Date(
+    Date.UTC(Number(year), Number(month) - 1, Number(day)),
+  ).getUTCDay();
   return {
-    today: `${get("year")}-${get("month")}-${get("day")}`,
+    today: `${year}-${month}-${day}`,
+    weekday,
     minutes: Number(get("hour")) * 60 + Number(get("minute")),
   };
 }
 
-function dueInfo(record, now = new Date()) {
-  if (!record?.time || !record?.timeZone) return null;
-  const [hours, minutes] = record.time.split(":").map(Number);
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+function dueInfo(reminder, now = new Date()) {
+  if (!reminder?.time || !reminder?.timeZone) return null;
+  const [hours, minutes] = reminder.time.split(":").map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return null;
 
   let local;
   try {
-    local = localParts(now, record.timeZone);
+    local = localParts(now, reminder.timeZone);
   } catch {
     return null; // invalid stored timezone
   }
-  if (record.lastSentDate === local.today) return null;
+  if (reminder.lastSentDate === local.today) return null;
+
+  const repeat =
+    reminder.repeat === "weekly" || reminder.repeat === "once"
+      ? reminder.repeat
+      : "daily";
+  if (repeat === "weekly") {
+    if (!Array.isArray(reminder.days) || !reminder.days.includes(local.weekday)) {
+      return null;
+    }
+  } else if (repeat === "once") {
+    if (reminder.date !== local.today) return null;
+  }
 
   const diff = local.minutes - (hours * 60 + minutes);
   if (diff < 0 || diff >= WINDOW_MINUTES) return null;
@@ -67,6 +90,7 @@ export default async () => {
 
   const store = getStore(STORE_NAME);
   const { blobs } = await store.list();
+  const now = new Date();
   let sent = 0;
   let pruned = 0;
   let failed = 0;
@@ -75,29 +99,50 @@ export default async () => {
     const record = await store.get(blob.key, { type: "json" }).catch(() => null);
     if (!record?.subscription) continue;
 
-    const due = dueInfo(record);
-    if (!due) continue;
+    const reminders = normalizeStoredReminders(record);
+    if (reminders.length === 0) continue;
 
-    try {
-      await webpush.sendNotification(
-        record.subscription,
-        JSON.stringify(buildReminderPayload(record.surah)),
-        {
-          TTL: 60 * 60,
-          urgency: "high",
-        },
-      );
-      record.lastSentDate = due.today;
-      await store.setJSON(blob.key, record);
-      sent += 1;
-    } catch (err) {
-      if (err?.statusCode === 404 || err?.statusCode === 410) {
-        await store.delete(blob.key).catch(() => {});
-        pruned += 1;
-      } else {
+    let recordChanged = false;
+    let subscriptionGone = false;
+
+    for (const reminder of reminders) {
+      const due = dueInfo(reminder, now);
+      if (!due) continue;
+
+      try {
+        await webpush.sendNotification(
+          record.subscription,
+          JSON.stringify(buildReminderPayload(reminder.surah, reminder.id)),
+          {
+            TTL: 60 * 60,
+            urgency: "high",
+          },
+        );
+        reminder.lastSentDate = due.today;
+        recordChanged = true;
+        sent += 1;
+      } catch (err) {
+        if (err?.statusCode === 404 || err?.statusCode === 410) {
+          await store.delete(blob.key).catch(() => {});
+          pruned += 1;
+          subscriptionGone = true;
+          break;
+        }
         failed += 1;
-        console.error(`Reminder send failed for ${blob.key}:`, err?.statusCode, err?.message);
+        console.error(
+          `Reminder send failed for ${blob.key} (${reminder.id}):`,
+          err?.statusCode,
+          err?.message,
+        );
       }
+    }
+
+    if (!subscriptionGone && recordChanged) {
+      await store.setJSON(blob.key, {
+        subscription: record.subscription,
+        reminders,
+        updatedAt: new Date().toISOString(),
+      });
     }
   }
 
