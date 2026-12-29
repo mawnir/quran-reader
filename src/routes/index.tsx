@@ -2,7 +2,6 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { fetchSurahInfo, fetchQuranText } from '../services/api';
 import { ChapterInfo, Verse } from '../utils/types';
-import { useTheme } from '../utils/useTheme';
 import { normalizeArabic, getSurahSlug } from '../utils/quranUtils';
 import { Header } from '../components/Header';
 import { SearchBar } from '../components/SearchBar';
@@ -38,7 +37,6 @@ function saveScrollPosition() {
 
 function IndexRouteComponent() {
   const navigate = useNavigate();
-  const { theme, toggleTheme } = useTheme();
   const { setSurahNumber } = useAudioPlayer();
 
   // Leaving the reader: hide/stop the player (reader routes no longer clear
@@ -132,12 +130,7 @@ function IndexRouteComponent() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-bg-base text-text-base flex flex-col transition-colors duration-300 font-sans">
-      <Header
-        onGoHome={() => setSearchQuery('')}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        showSettings={true}
-      />
+      <Header onGoHome={() => setSearchQuery('')} />
 
       <main className="max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8 pb-24 w-full flex-1">
 

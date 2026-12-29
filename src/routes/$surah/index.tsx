@@ -4,7 +4,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { fetchSurahInfo, fetchQuranText } from '../../services/api';
 import { ChapterInfo, Verse } from '../../utils/types';
 import hizbData from '../../data/hizb_data.json';
-import { useTheme } from '../../utils/useTheme';
 import { useAudioPlayer } from '../../context/AudioPlayerContext';
 import { useRegisterSettingsSurahActions } from '../../context/SettingsSheetContext';
 import { useAudioFollow } from '../../utils/useAudioFollow';
@@ -31,8 +30,6 @@ function SurahSlugRouteComponent() {
   const params = useParams({ from: '/$surah/' });
   const { surah } = params;
 
-  console.log("surah", surah);
-  const { theme, toggleTheme } = useTheme();
   const { setSurahNumber, activePosition } = useAudioPlayer();
   const versesContainerRef = useRef<HTMLDivElement>(null);
 
@@ -43,7 +40,7 @@ function SurahSlugRouteComponent() {
 
   const [selectedSurah, setSelectedSurah] = useState<number | null>(null);
   const [bookmarked, setBookmarked] = useState(false);
-  const [currentPageIndex, setCurrentPageIndex] = useState(0);
+  const [currentPageIndex] = useState(0);
 
   useEffect(() => {
     async function loadData() {
@@ -158,11 +155,6 @@ function SurahSlugRouteComponent() {
       : null,
   );
 
-  const surahProgressPercent = useMemo(() => {
-    if (!totalPages) return 0;
-    return Math.round(((safePageIndex + 1) / totalPages) * 100);
-  }, [safePageIndex, totalPages]);
-
   const versesOnCurrentPage = useMemo(() => {
     if (!totalPages) return [];
     return activeSurahPages[safePageIndex] || [];
@@ -230,8 +222,6 @@ function SurahSlugRouteComponent() {
       <Header
         surahTitle={activeSurahInfo ? activeSurahInfo.arabicname : null}
         onGoHome={navigateToHome}
-        theme={theme}
-        onToggleTheme={toggleTheme}
       />
 
       <main className="max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8 w-full flex-1"
@@ -243,7 +233,6 @@ function SurahSlugRouteComponent() {
             <SurahHeader
               surahNumber={selectedSurah}
               showBismillah={currentPageIndex === 0}
-              progressPercent={surahProgressPercent}
               hizbInfo={currentHizbInfo}
               showHizbInfo={currentPageIndex !== 0}
             />

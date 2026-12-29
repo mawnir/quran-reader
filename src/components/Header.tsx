@@ -1,15 +1,11 @@
 import React from 'react';
 import { ArrowRight, Settings } from 'lucide-react';
-import { useNavigate } from '@tanstack/react-router';
 import { useSettingsSheet } from '../context/SettingsSheetContext';
 
 interface HeaderProps {
   surahTitle?: string | null;
   onGoHome: () => void;
-  theme: 'light' | 'dark';
-  onToggleTheme?: () => void;
   bookmark?: boolean;
-  showSettings?: boolean;
   progressPercent?: number | null;
   // Bookmark and daily-reminder actions for the current surah live in the
   // settings sheet (registered via useRegisterSettingsSurahActions) so the
@@ -19,14 +15,9 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   surahTitle,
   onGoHome,
-  theme,
-  onToggleTheme,
   bookmark,
-  showSettings,
   progressPercent,
 }) => {
-  const navigate = useNavigate();
-  const handleSettings = () => navigate({ to: '/settings' });
   const { open } = useSettingsSheet();
   return (
     <header className="bg-bg-surface/95 backdrop-blur-md border-b border-border-subtle sticky top-0 z-30 shadow-xs">

@@ -28,7 +28,6 @@ interface Pause { start: number; end: number }
 const ROOT = resolve(import.meta.dirname, '..');
 const CACHE_DIR = join(ROOT, '.cache', 'rayan_audio');
 const TIMINGS_DIR = join(ROOT, 'public', 'timings');
-const SAMPLE_RATE = 16000;
 const MIN_WORD = 0.06;
 
 function round2(n: number): number {

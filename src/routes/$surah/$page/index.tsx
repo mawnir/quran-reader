@@ -4,7 +4,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { fetchSurahInfo, fetchQuranText } from '../../../services/api';
 import { ChapterInfo, Verse } from '../../../utils/types';
 import hizbData from '../../../data/hizb_data.json';
-import { useTheme } from '../../../utils/useTheme';
 import { useAudioPlayer } from '../../../context/AudioPlayerContext';
 import { useRegisterSettingsSurahActions } from '../../../context/SettingsSheetContext';
 import { useAudioFollow } from '../../../utils/useAudioFollow';
@@ -13,9 +12,8 @@ import { Header } from '../../../components/Header';
 import { Pagination } from '../../../components/Pagination';
 import { SurahHeader } from '../../../components/SurahHeader';
 import { LoadingState, ErrorState } from '../../../components/States';
-import { X, Bookmark, ChevronLeft, Play, Loader2, AlertCircle } from 'lucide-react';
+import { X, ChevronLeft, Play, Loader2, AlertCircle } from 'lucide-react';
 import { isBookmarked, toggleBookmark } from '../../../utils/bookmarks';
-import { explainWord } from '@/src/services/groqService';
 import { fetchVerseWordMeanings, findWordMeaning, findMeaningWordIndices, WordMeaning } from '@/src/services/quranpediaService';
 
 interface HizbEntry {
@@ -24,24 +22,6 @@ interface HizbEntry {
     surah: number;
     verse: number;
 }
-
-interface WordExplanationState {
-    open: boolean;
-    word: string | null;
-    verseText: string | null;
-    loading: boolean;
-    error: string | null;
-    explanation: string[] | null;
-}
-
-const initialWordExplanationState: WordExplanationState = {
-    open: false,
-    word: null,
-    verseText: null,
-    loading: false,
-    error: null,
-    explanation: null,
-};
 
 type TafsirTab = 'tafsir' | 'wordByWord';
 
@@ -82,7 +62,6 @@ const initialTafsirState: TafsirState = {
 
 interface WordPopoverState {
     open: boolean;
-    word: string | null;
     wordIndex: number | null;
     meaning: string | null;
     loading: boolean;
@@ -94,7 +73,6 @@ interface WordPopoverState {
 
 const initialWordPopoverState: WordPopoverState = {
     open: false,
-    word: null,
     wordIndex: null,
     meaning: null,
     loading: false,
@@ -129,7 +107,6 @@ function SurahPageRouteComponent() {
     const params = useParams({ from: '/$surah/$page/' });
     const { surah, page } = params;
 
-    const { theme, toggleTheme } = useTheme();
     const { setSurahNumber, activePosition, timings, seekToVerse } = useAudioPlayer();
     const versesContainerRef = useRef<HTMLDivElement>(null);
 
@@ -139,10 +116,6 @@ function SurahPageRouteComponent() {
     const [error, setError] = useState<string | null>(null);
     const [selectedSurah, setSelectedSurah] = useState<number | null>(null);
     const [bookmarked, setBookmarked] = useState(false);
-    const [wordExplanation, setWordExplanation] = useState<WordExplanationState>(initialWordExplanationState);
-    const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const longPressFired = useRef(false);
-
     const [tafsir, setTafsir] = useState<TafsirState>(initialTafsirState);
 
     const [wordPopover, setWordPopover] = useState<WordPopoverState>(initialWordPopoverState);
@@ -448,56 +421,6 @@ function SurahPageRouteComponent() {
         return chapters.find((c) => c.chapter === tafsir.surah) ?? null;
     }, [tafsir.surah, activeSurahInfo, chapters]);
 
-    const openWordExplanation = async (word: string, verseText: string) => {
-        setWordExplanation({
-            open: true,
-            word,
-            verseText,
-            loading: true,
-            error: null,
-            explanation: null,
-        });
-        try {
-            const explanation = await explainWord(word, verseText, surah);
-            setWordExplanation((prev) => ({ ...prev, loading: false, explanation }));
-        } catch {
-            setWordExplanation((prev) => ({
-                ...prev,
-                loading: false,
-                error: 'تعذر تحميل الشرح. حاول مرة أخرى.',
-            }));
-        }
-    };
-
-    const closeWordExplanation = () => {
-        setWordExplanation((prev) => ({ ...prev, open: false }));
-    };
-
-    const handleWordTouchStart = (word: string, verseText: string) => {
-        longPressFired.current = false;
-        longPressTimer.current = setTimeout(() => {
-            longPressFired.current = true;
-            if (navigator.vibrate) navigator.vibrate(10);
-            openWordExplanation(word, verseText);
-        }, 500);
-    };
-
-    const cancelLongPress = () => {
-        if (longPressTimer.current) {
-            clearTimeout(longPressTimer.current);
-            longPressTimer.current = null;
-        }
-    };
-
-    const handleWordContextMenu = (
-        e: React.MouseEvent,
-        word: string,
-        verseText: string,
-    ) => {
-        e.preventDefault();
-        openWordExplanation(word, verseText);
-    };
-
     const closeWordPopover = useCallback(() => {
         setWordPopover((prev) => (prev.open ? { ...prev, open: false } : prev));
         setPopoverPos(initialPopoverPos);
@@ -522,7 +445,7 @@ function SurahPageRouteComponent() {
         );
         const popoverHeight = popoverRef.current.offsetHeight;
 
-        // Horizontal: clamp the whole popover (dots button is inside it now)
+        // Horizontal: clamp the whole popover (chevron button is inside it)
         const minLeft = padding;
         const maxLeft = Math.max(minLeft, viewportWidth - padding - mainWidth);
         const idealContainerLeft = target.x - mainWidth / 2;
@@ -583,16 +506,10 @@ function SurahPageRouteComponent() {
             word: string,
             verseText: string,
         ) => {
-            if (longPressFired.current) {
-                longPressFired.current = false;
-                return;
-            }
-
             const rect = e.currentTarget.getBoundingClientRect();
 
             setWordPopover({
                 open: true,
-                word,
                 wordIndex,
                 meaning: null,
                 loading: true,
@@ -662,8 +579,6 @@ function SurahPageRouteComponent() {
             <Header
                 surahTitle={activeSurahInfo ? activeSurahInfo.arabicname : null}
                 onGoHome={navigateToHome}
-                theme={theme}
-                onToggleTheme={toggleTheme}
                 progressPercent={activeSurahInfo ? surahProgressPercent : null}
             />
 
@@ -676,7 +591,6 @@ function SurahPageRouteComponent() {
                         <SurahHeader
                             surahNumber={selectedSurah}
                             showBismillah={safePageIndex === 0}
-                            progressPercent={surahProgressPercent}
                             hizbInfo={currentHizbInfo}
                             showHizbInfo={safePageIndex !== 0}
                         />
@@ -721,10 +635,6 @@ function SurahPageRouteComponent() {
                                                                                     : ''
                                                                         }`}
                                                                 onClick={(e) => handleWordClick(e, i, verse.chapter, verse.verse, w, verse.text)}
-                                                                onContextMenu={(e) => handleWordContextMenu(e, w, verse.text)}
-                                                                onTouchStart={() => handleWordTouchStart(w, verse.text)}
-                                                                onTouchEnd={cancelLongPress}
-                                                                onTouchMove={cancelLongPress}
                                                             >
                                                                 {w}
                                                             </span>
@@ -986,64 +896,6 @@ function SurahPageRouteComponent() {
                                             </p>
                                         )}
                                     </div>
-                                )}
-                            </div>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-            <AnimatePresence>
-                {wordExplanation.open && (
-                    <motion.div
-                        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        onClick={closeWordExplanation}
-                    >
-                        <motion.div
-                            dir="rtl"
-                            className="bg-bg-surface w-full sm:max-w-sm sm:rounded-3xl rounded-t-3xl border border-border-subtle p-6 max-h-[70vh] flex flex-col"
-                            initial={{ y: 40, opacity: 0 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            exit={{ y: 40, opacity: 0 }}
-                            transition={{ duration: 0.2 }}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className="flex items-center justify-between mb-4">
-                                <p className="font-hafs-uthmanic text-2xl text-accent">
-                                    {wordExplanation.word}
-                                </p>
-                                <button
-                                    onClick={closeWordExplanation}
-                                    className="text-text-muted hover:text-text-base transition-colors"
-                                >
-                                    <X size={20} />
-                                </button>
-                            </div>
-
-                            <div className="overflow-y-auto flex-1">
-                                {wordExplanation.loading && (
-                                    <div className="py-8 text-center text-text-muted">
-                                        جارٍ التحميل...
-                                    </div>
-                                )}
-                                {wordExplanation.error && (
-                                    <div className="py-8 text-center text-red-500">
-                                        {wordExplanation.error}
-                                    </div>
-                                )}
-                                {wordExplanation.explanation && (
-                                    <ul className="space-y-3">
-                                        {wordExplanation.explanation.map((point, i) => (
-                                            <li
-                                                key={i}
-                                                className="text-base leading-relaxed text-text-base text-justify"
-                                            >
-                                                {point}
-                                            </li>
-                                        ))}
-                                    </ul>
                                 )}
                             </div>
                         </motion.div>

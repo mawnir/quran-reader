@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Download, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useInstallPrompt } from '../utils/useInstallPrompt';
 
 const DISMISS_KEY = 'installPromptDismissedAt';
