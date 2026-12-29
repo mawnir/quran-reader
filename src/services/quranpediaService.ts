@@ -246,3 +246,24 @@ export function findWordMeaning(
 
     return best?.entry ?? null;
 }
+
+/**
+ * Returns the word indices in a verse covered by any meaning entry, using
+ * the same located-range matching as findWordMeaning. Used to underline
+ * exactly the words that will resolve to a meaning when tapped.
+ */
+export function findMeaningWordIndices(entries: WordMeaning[], verseText: string): Set<number> {
+    const verseTokens = tokenize(verseText);
+    const compactCache = new Map<string, Set<string>>();
+    const indices = new Set<number>();
+
+    for (const entry of entries) {
+        const entryTokens = tokenize(entry.text);
+        if (entryTokens.length === 0) continue;
+        for (const [start, end] of findEntryRanges(entryTokens, verseTokens, compactCache)) {
+            for (let i = start; i <= end; i++) indices.add(i);
+        }
+    }
+
+    return indices;
+}

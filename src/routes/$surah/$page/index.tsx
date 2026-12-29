@@ -13,10 +13,10 @@ import { Header } from '../../../components/Header';
 import { Pagination } from '../../../components/Pagination';
 import { SurahHeader } from '../../../components/SurahHeader';
 import { LoadingState, ErrorState } from '../../../components/States';
-import { X, Bookmark, Plus, Play, Loader2, AlertCircle } from 'lucide-react';
+import { X, Bookmark, ChevronLeft, Play, Loader2, AlertCircle } from 'lucide-react';
 import { isBookmarked, toggleBookmark } from '../../../utils/bookmarks';
 import { explainWord } from '@/src/services/groqService';
-import { fetchVerseWordMeanings, findWordMeaning, WordMeaning } from '@/src/services/quranpediaService';
+import { fetchVerseWordMeanings, findWordMeaning, findMeaningWordIndices, WordMeaning } from '@/src/services/quranpediaService';
 
 interface HizbEntry {
     hizb: number;
@@ -83,6 +83,7 @@ const initialTafsirState: TafsirState = {
 interface WordPopoverState {
     open: boolean;
     word: string | null;
+    wordIndex: number | null;
     meaning: string | null;
     loading: boolean;
     error: string | null;
@@ -94,6 +95,7 @@ interface WordPopoverState {
 const initialWordPopoverState: WordPopoverState = {
     open: false,
     word: null,
+    wordIndex: null,
     meaning: null,
     loading: false,
     error: null,
@@ -144,10 +146,10 @@ function SurahPageRouteComponent() {
     const [tafsir, setTafsir] = useState<TafsirState>(initialTafsirState);
 
     const [wordPopover, setWordPopover] = useState<WordPopoverState>(initialWordPopoverState);
+    const [meaningIndicesByVerse, setMeaningIndicesByVerse] = useState<Record<string, Set<number>>>({});
     const [popoverPos, setPopoverPos] = useState<PopoverPos>(initialPopoverPos);
     const popoverRef = useRef<HTMLDivElement>(null);
     const mainBoxRef = useRef<HTMLDivElement>(null);
-    const buttonRef = useRef<HTMLButtonElement>(null);
     const verseWordsCache = useRef<Map<string, WordItem[]>>(new Map());
     const verseMeaningsCache = useRef<Map<string, WordMeaning[]>>(new Map());
 
@@ -378,6 +380,38 @@ function SurahPageRouteComponent() {
         return meanings;
     }, []);
 
+    // Pre-fetch meanings for the verses on this page so words that have one
+    // can be underlined before they are tapped.
+    useEffect(() => {
+        if (!versesOnCurrentPage.length) return;
+        let cancelled = false;
+
+        Promise.allSettled(
+            versesOnCurrentPage.map(async (verse) => {
+                const entries = await getVerseMeanings(verse.chapter, verse.verse);
+                return {
+                    key: `${verse.chapter}:${verse.verse}`,
+                    indices: findMeaningWordIndices(entries, verse.text),
+                };
+            })
+        ).then((results) => {
+            if (cancelled) return;
+            const updates: Record<string, Set<number>> = {};
+            for (const result of results) {
+                if (result.status === 'fulfilled' && result.value.indices.size > 0) {
+                    updates[result.value.key] = result.value.indices;
+                }
+            }
+            if (Object.keys(updates).length > 0) {
+                setMeaningIndicesByVerse((prev) => ({ ...prev, ...updates }));
+            }
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [versesOnCurrentPage, getVerseMeanings]);
+
     const fetchWordByWord = async (surahNum: number, verseNum: number) => {
         setTafsir((prev) => ({ ...prev, wordsLoading: true, wordsError: null }));
         try {
@@ -473,19 +507,23 @@ function SurahPageRouteComponent() {
         if (!wordPopover.open || !wordPopover.targetRect || !popoverRef.current || !mainBoxRef.current) return;
 
         const target = wordPopover.targetRect;
-        const popoverRect = popoverRef.current.getBoundingClientRect();
-        const mainBoxRect = mainBoxRef.current.getBoundingClientRect();
 
         const padding = 8;
         const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
         const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
 
-        const mainWidth = mainBoxRect.width;
-        const popoverHeight = popoverRect.height;
-        const buttonWidthWithGap = buttonRef.current ? buttonRef.current.offsetWidth + 8 : 44;
+        // Use offsetWidth/Height (layout size), not getBoundingClientRect():
+        // the popover animates scale 0.9 -> 1, and the transformed rect would
+        // underestimate the final width, letting the clamped pop-up overflow
+        // the screen edge by ~5% when the tapped word sits at a line edge.
+        const mainWidth = Math.min(
+            mainBoxRef.current.offsetWidth,
+            viewportWidth - padding * 2,
+        );
+        const popoverHeight = popoverRef.current.offsetHeight;
 
-        // Horizontal (unchanged, this part was fine)
-        const minLeft = padding + buttonWidthWithGap;
+        // Horizontal: clamp the whole popover (dots button is inside it now)
+        const minLeft = padding;
         const maxLeft = Math.max(minLeft, viewportWidth - padding - mainWidth);
         const idealContainerLeft = target.x - mainWidth / 2;
         const clampedContainerLeft = Math.max(minLeft, Math.min(maxLeft, idealContainerLeft));
@@ -498,7 +536,7 @@ function SurahPageRouteComponent() {
         const spaceBelow = viewportHeight - target.bottom - padding;
         const isBelow = spaceAbove < popoverHeight && spaceBelow >= spaceAbove;
 
-        let top = isBelow ? target.bottom + 6 : target.top - 6;
+        let top = isBelow ? target.bottom + 10 : target.top - 10;
         if (isBelow) {
             // visible top = top, must not push bottom off-screen
             top = Math.min(top, viewportHeight - padding - popoverHeight);
@@ -555,6 +593,7 @@ function SurahPageRouteComponent() {
             setWordPopover({
                 open: true,
                 word,
+                wordIndex,
                 meaning: null,
                 loading: true,
                 error: null,
@@ -656,29 +695,41 @@ function SurahPageRouteComponent() {
                                     {versesOnCurrentPage.map((verse) => {
                                         const words = verse.text.trim().split(/\s+/).filter(Boolean);
                                         const isVerseActive = activePosition?.verse === verse.verse;
+                                        const meaningIndices = meaningIndicesByVerse[`${verse.chapter}:${verse.verse}`];
                                         return (
                                             <React.Fragment key={verse.verse}>
                                                 <span data-verse={verse.verse} className="inline">
                                                     {words.map((w, i) => {
                                                         const isWordActive = isVerseActive && activePosition?.wordIndex === i;
+                                                        const hasMeaning = meaningIndices?.has(i) ?? false;
+                                                        const isSelectedWord =
+                                                            wordPopover.open &&
+                                                            wordPopover.surah === verse.chapter &&
+                                                            wordPopover.verse === verse.verse &&
+                                                            wordPopover.wordIndex === i;
                                                         return (
+                                                          <React.Fragment key={i}>
                                                             <span
-                                                                key={i}
-                                                                className={`inline rounded transition-colors duration-150 active:bg-accent/15 select-none ${
-                                                                    isWordActive
-                                                                        ? 'quran-word-active'
-                                                                        : isVerseActive
-                                                                            ? 'quran-verse-active'
-                                                                            : ''
-                                                                }`}
+                                                                className={`inline rounded-lg transition-colors duration-150 active:bg-accent/15 select-none cursor-pointer ${
+                                                                    hasMeaning ? 'quran-word-has-meaning ' : ''
+                                                                    }${isSelectedWord
+                                                                            ? 'bg-bg-hover text-accent px-1.5'
+                                                                            : isWordActive
+                                                                                ? 'quran-word-active'
+                                                                                : isVerseActive
+                                                                                    ? 'quran-verse-active'
+                                                                                    : ''
+                                                                        }`}
                                                                 onClick={(e) => handleWordClick(e, i, verse.chapter, verse.verse, w, verse.text)}
                                                                 onContextMenu={(e) => handleWordContextMenu(e, w, verse.text)}
                                                                 onTouchStart={() => handleWordTouchStart(w, verse.text)}
                                                                 onTouchEnd={cancelLongPress}
                                                                 onTouchMove={cancelLongPress}
                                                             >
-                                                                {w}{i < words.length - 1 ? ' ' : ''}
+                                                                {w}
                                                             </span>
+                                                            {i < words.length - 1 ? ' ' : ''}
+                                                          </React.Fragment>
                                                         );
                                                     })}
                                                 </span>
@@ -719,87 +770,85 @@ function SurahPageRouteComponent() {
                 {wordPopover.open && (
                     <>
                         <div className="fixed inset-0 z-40" onClick={closeWordPopover} />
+                        {/* Wrapper spans the viewport so the inner shrink-to-fit
+                            box measures/grows against the full width; it is
+                            shifted with a relative `left` offset, which does not
+                            eat into the available width the way `left` on the
+                            fixed wrapper (or a margin) would. */}
                         <div
                             ref={popoverRef}
-                            className={`fixed z-50 pointer-events-none ${popoverPos.computed && !popoverPos.isBelow ? '-translate-y-full' : ''
+                            dir="ltr"
+                            className={`fixed inset-x-0 z-50 pointer-events-none ${popoverPos.computed && !popoverPos.isBelow ? '-translate-y-full' : ''
                                 }`}
                             style={{
-                                left: `${popoverPos.left}px`,
                                 top: `${popoverPos.top}px`,
                                 opacity: popoverPos.computed ? 1 : 0,
                             }}
                         >
                             <motion.div
-                                className="pointer-events-auto"
+                                className="pointer-events-auto relative w-fit max-w-[calc(100vw-16px)]"
+                                style={{ left: `${popoverPos.left}px` }}
                                 initial={{ opacity: 0, scale: 0.9 }}
                                 animate={{ opacity: popoverPos.computed ? 1 : 0, scale: popoverPos.computed ? 1 : 0.9 }}
                                 exit={{ opacity: 0, scale: 0.9 }}
                                 transition={{ duration: 0.12 }}
                                 onClick={(e) => e.stopPropagation()}
                             >
-                                <div className="relative flex items-center justify-center">
+                                <div
+                                    ref={mainBoxRef}
+                                    dir="rtl"
+                                    className="relative flex items-center bg-bg-base text-text-heading border border-border-subtle rounded-[14px] shadow-[0_6px_16px_rgba(15,23,42,0.10)] ps-2.5 pe-0 py-1.5 max-w-[calc(100vw-16px)]"
+                                >
+                                    <div className="min-w-0 flex-1 pe-2">
+                                        {wordPopover.loading && (
+                                            <span className="flex items-center gap-2 text-sm text-text-muted">
+                                                <Loader2 size={15} className="animate-spin shrink-0" />
+                                                جارٍ تحميل المعنى...
+                                            </span>
+                                        )}
+                                        {wordPopover.error && (
+                                            <span className="flex items-center gap-2 text-sm">
+                                                <AlertCircle size={15} className="text-red-500 shrink-0" />
+                                                {wordPopover.error}
+                                            </span>
+                                        )}
+                                        {!wordPopover.loading && !wordPopover.error && (
+                                            <p className="text-[15px] font-medium leading-[1.6] text-right max-h-56 overflow-y-auto">
+                                                {wordPopover.meaning}
+                                            </p>
+                                        )}
+                                    </div>
+
                                     <button
-                                        ref={buttonRef}
+                                        type="button"
                                         onClick={() => {
                                             closeWordPopover();
                                             if (wordPopover.surah && wordPopover.verse) {
                                                 openTafsir(wordPopover.surah, wordPopover.verse);
                                             }
                                         }}
-                                        aria-label="معلومات الآية"
-                                        title="معلومات الآية"
-                                        className="absolute right-[calc(100%+8px)] top-1/2 -translate-y-1/2 flex items-center justify-center w-9 h-9 rounded-full bg-bg-surface text-text-base border border-border-subtle shadow-xl shadow-black/20 transition-all duration-150 hover:bg-bg-hover hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base shrink-0"
+                                        aria-label="مزيد من المعلومات"
+                                        title="مزيد من المعلومات"
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center border-0 bg-transparent p-0 text-text-base cursor-pointer transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-[9px]"
                                     >
-                                        <Plus size={18} />
+                                        <span className="flex h-[30px] w-[30px] items-center justify-center rounded-[9px] bg-bg-hover">
+                                            <ChevronLeft size={20} strokeWidth={1.8} />
+                                        </span>
                                     </button>
 
                                     <div
-                                        ref={mainBoxRef}
-                                        className="relative bg-bg-surface text-text-base rounded-2xl px-4 py-3 shadow-2xl shadow-black/20 border border-border-subtle flex items-start gap-2.5 max-w-[calc(100vw-64px)] sm:max-w-[340px]"
-                                        dir="rtl"
-                                    >
-                                        {(wordPopover.loading || wordPopover.error) && (
-                                            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
-                                                {wordPopover.loading && (
-                                                    <Loader2 size={15} className="animate-spin" />
-                                                )}
-                                                {wordPopover.error && (
-                                                    <AlertCircle size={15} className="text-red-500" />
-                                                )}
-                                            </span>
-                                        )}
-
-                                        <div className="min-w-0 flex-1">
-                                            {wordPopover.loading && (
-                                                <span className="text-sm text-text-muted">
-                                                    جارٍ تحميل المعنى...
-                                                </span>
-                                            )}
-                                            {wordPopover.error && (
-                                                <span className="text-sm text-text-base">
-                                                    {wordPopover.error}
-                                                </span>
-                                            )}
-                                            {!wordPopover.loading && !wordPopover.error && (
-                                                <p className="text-base sm:text-lg font-medium leading-loose text-text-heading text-right max-h-56 overflow-y-auto">
-                                                    {wordPopover.meaning}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        <div
-                                            className={`absolute w-3 h-3 bg-bg-surface rotate-45 -translate-x-1/2 border-border-subtle ${
-                                                popoverPos.isBelow
-                                                    ? '-top-1.5 border-t border-l'
-                                                    : '-bottom-1.5 border-b border-r'
-                                            }`}
-                                            style={{
-                                                left: popoverPos.arrowLeft !== null
-                                                    ? `${popoverPos.arrowLeft}px`
-                                                    : '50%',
-                                            }}
-                                        />
-                                    </div>
+                                        aria-hidden="true"
+                                        className={`absolute h-[9px] w-[9px] bg-bg-base rotate-45 -translate-x-1/2 border-border-subtle ${
+                                            popoverPos.isBelow
+                                                ? '-top-[5px] border-t border-l'
+                                                : '-bottom-[5px] border-b border-r'
+                                        }`}
+                                        style={{
+                                            left: popoverPos.arrowLeft !== null
+                                                ? `${popoverPos.arrowLeft}px`
+                                                : '50%',
+                                        }}
+                                    />
                                 </div>
                             </motion.div>
                         </div>

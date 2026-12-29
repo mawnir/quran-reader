@@ -192,6 +192,21 @@ html {
   border-radius: 0.25rem;
 }
 
+/* Words with an API meaning get a dotted underline hint */
+.quran-word-has-meaning {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.18em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.quran-word-has-meaning:hover {
+  text-decoration-style: solid;
+}
+
 .quran-word-active {
   background-color: color-mix(in srgb, var(--accent) 26%, transparent);
   color: var(--accent);
